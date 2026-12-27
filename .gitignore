@@ -1,0 +1,19 @@
+
+# Dependências
+node_modules/
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Ficheiros temporários
+.DS_Store
+Thumbs.db
+
+# Ficheiros de editor
+.vscode/
