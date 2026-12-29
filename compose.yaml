@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: project-manager-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: project_manager
+      POSTGRES_USER: project_manager
+      POSTGRES_PASSWORD: project_manager_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - project_manager_pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-test-db.sql:/docker-entrypoint-initdb.d/01-create-test-database.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U project_manager -d project_manager"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: project-manager-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: project_manager
+      RABBITMQ_DEFAULT_PASS: project_manager_dev
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - project_manager_rabbitdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  project_manager_pgdata:
+  project_manager_rabbitdata:

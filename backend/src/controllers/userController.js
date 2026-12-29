@@ -1,11 +1,17 @@
-const {
+﻿const {
     createUser,
     getUsers,
     getUserById,
     updateUser,
     deleteUser
 } = require("../services/userService");
-const { parseId, isText, isEmail } = require("../utils/validation");
+
+const {
+    parseId,
+    isText,
+    isEmail,
+    isPassword
+} = require("../utils/validation");
 
 const INVALID_ID = "O id tem de ser um número inteiro maior que 0.";
 const NOT_FOUND = "Utilizador não encontrado.";
@@ -32,7 +38,7 @@ function getUserError({ name, email, username })
     return null;
 }
 
-// Fica só com os campos permitidos.
+// Fica só com os campos permitidos. Se o cliente enviar "role", é ignorado.
 function cleanUserData({ name, email, username })
 {
     return {
@@ -42,6 +48,7 @@ function cleanUserData({ name, email, username })
     };
 }
 
+// POST /users
 async function createUserController(req, res)
 {
     const userData = req.body || {};
@@ -52,9 +59,22 @@ async function createUserController(req, res)
         return res.status(400).json({ error: userError });
     }
 
+    // Validar a password antes de criar o utilizador.
+    if (!isPassword(userData.password))
+    {
+        return res.status(400).json({
+            error: "A password deve ter entre 8 e 72 caracteres."
+        });
+    }
+
     try
     {
-        const user = await createUser(cleanUserData(userData));
+        // Enviar os dados ao Service, incluindo a password.
+        const user = await createUser({
+            ...cleanUserData(userData),
+            password: userData.password
+        });
+
         return res.status(201).json(user);
     }
     catch (error)
@@ -68,12 +88,14 @@ async function createUserController(req, res)
     }
 }
 
+// GET /users
 async function getUsersController(req, res)
 {
     const users = await getUsers();
     return res.status(200).json(users);
 }
 
+// GET /users/:id
 async function getUserByIdController(req, res)
 {
     const id = parseId(req.params.id);
@@ -93,6 +115,7 @@ async function getUserByIdController(req, res)
     return res.status(200).json(user);
 }
 
+// PUT /users/:id
 async function updateUserController(req, res)
 {
     const id = parseId(req.params.id);
@@ -110,7 +133,13 @@ async function updateUserController(req, res)
     }
 
     // Os campos que não forem enviados mantêm o valor atual.
-    const userData = { ...currentUser, ...req.body };
+    const userData = {
+        name: currentUser.name,
+        email: currentUser.email,
+        username: currentUser.username,
+        ...(req.body || {})
+    };
+
     const userError = getUserError(userData);
 
     if (userError)
@@ -130,10 +159,16 @@ async function updateUserController(req, res)
             return res.status(409).json({ error: DUPLICATED });
         }
 
+        if (error.code === "P2025")
+        {
+            return res.status(404).json({ error: NOT_FOUND });
+        }
+
         throw error;
     }
 }
 
+// DELETE /users/:id
 async function deleteUserController(req, res)
 {
     const id = parseId(req.params.id);
