@@ -7,69 +7,57 @@ const NOT_FOUND = "Projeto não encontrado.";
 
 async function getProjects(req, res)
 {
-    const projects = await projectService.getProjects();
-    return res.status(200).json(projects);
+    return res.status(200).json(await projectService.getProjects(req.user));
 }
 
 async function getProjectById(req, res)
 {
     const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: INVALID_ID });
 
-    if (!id)
-    {
-        return res.status(400).json({ error: INVALID_ID });
-    }
-
-    const project = await projectService.getProjectById(id);
-
-    if (!project)
-    {
-        return res.status(404).json({ error: NOT_FOUND });
-    }
-
+    const project = await projectService.getProjectById(id, req.user);
+    if (!project) return res.status(404).json({ error: NOT_FOUND });
     return res.status(200).json(project);
 }
 
 async function createProject(req, res)
 {
-    const { name } = req.body || {};
+    const { name, teamId: rawTeamId } = req.body || {};
+    if (!isText(name, 100)) return res.status(400).json({ error: INVALID_NAME });
 
-    if (!isText(name, 100))
+    let teamId = null;
+    if (rawTeamId !== undefined && rawTeamId !== null && rawTeamId !== "")
     {
-        return res.status(400).json({ error: INVALID_NAME });
+        teamId = parseId(String(rawTeamId));
+        if (!teamId) return res.status(400).json({ error: "teamId tem de ser um inteiro positivo." });
     }
 
-    const project = await projectService.createProject(name.trim());
-    return res.status(201).json(project);
+    try
+    {
+        const project = await projectService.createProject(name.trim(), req.user, teamId);
+        return res.status(201).json(project);
+    }
+    catch (error)
+    {
+        if (error.code === "TEAM_NOT_FOUND") return res.status(404).json({ error: "Equipa não encontrada." });
+        throw error;
+    }
 }
 
 async function updateProject(req, res)
 {
     const id = parseId(req.params.id);
     const { name } = req.body || {};
-
-    if (!id)
-    {
-        return res.status(400).json({ error: INVALID_ID });
-    }
-
-    if (!isText(name, 100))
-    {
-        return res.status(400).json({ error: INVALID_NAME });
-    }
+    if (!id) return res.status(400).json({ error: INVALID_ID });
+    if (!isText(name, 100)) return res.status(400).json({ error: INVALID_NAME });
 
     try
     {
-        const project = await projectService.updateProject(id, name.trim());
-        return res.status(200).json(project);
+        return res.status(200).json(await projectService.updateProject(id, name.trim(), req.user));
     }
     catch (error)
     {
-        if (error.code === "P2025")
-        {
-            return res.status(404).json({ error: NOT_FOUND });
-        }
-
+        if (error.code === "P2025") return res.status(404).json({ error: NOT_FOUND });
         throw error;
     }
 }
@@ -77,32 +65,17 @@ async function updateProject(req, res)
 async function deleteProject(req, res)
 {
     const id = parseId(req.params.id);
-
-    if (!id)
-    {
-        return res.status(400).json({ error: INVALID_ID });
-    }
+    if (!id) return res.status(400).json({ error: INVALID_ID });
 
     try
     {
-        const project = await projectService.deleteProject(id);
-        return res.status(200).json(project);
+        return res.status(200).json(await projectService.deleteProject(id, req.user));
     }
     catch (error)
     {
-        if (error.code === "P2025")
-        {
-            return res.status(404).json({ error: NOT_FOUND });
-        }
-
+        if (error.code === "P2025") return res.status(404).json({ error: NOT_FOUND });
         throw error;
     }
 }
 
-module.exports = {
-    getProjects,
-    getProjectById,
-    createProject,
-    updateProject,
-    deleteProject
-};
+module.exports = { getProjects, getProjectById, createProject, updateProject, deleteProject };

@@ -1,20 +1,20 @@
 const express = require("express");
 const router = express.Router();
-const projectController = require("../controllers/projectController");
 
-//GET /projects
+const projectController = require("../controllers/projectController");
+const { requireAuth } = require("../middleware/auth");
+
+// O middleware valida o JWT e disponibiliza o utilizador em req.user.
+router.use(requireAuth);
+
 router.get("/", projectController.getProjects);
 
-//GET /projects/:id
 router.get("/:id", projectController.getProjectById);
 
-//POST /projects
 router.post("/", projectController.createProject);
 
-//PUT /projects/:id
 router.put("/:id", projectController.updateProject);
 
-//DELETE /projects/:id
 router.delete("/:id", projectController.deleteProject);
 
 module.exports = router;

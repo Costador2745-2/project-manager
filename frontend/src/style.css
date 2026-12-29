@@ -23,19 +23,48 @@ main {
   padding: 32px 20px;
 }
 
+main.narrow {
+  max-width: 400px;
+}
+
 h1 {
   margin: 0 0 24px;
   font-size: 1.75rem;
   line-height: 1.2;
 }
 
+h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+a {
+  color: var(--accent);
+}
+
 /* Cabeçalho */
 header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   padding: 12px 20px;
   border-bottom: 1px solid var(--line);
 }
 
+header strong {
+  margin-right: auto;
+}
+
 /* Formulários */
+form {
+  display: grid;
+  gap: 16px;
+}
+
+form p {
+  margin: 0;
+}
+
 form.inline {
   display: flex;
   flex-wrap: wrap;
@@ -91,7 +120,8 @@ button:disabled {
 }
 
 input:focus-visible,
-button:focus-visible {
+button:focus-visible,
+a:focus-visible {
   outline: 3px solid #7fb9cc;
   outline-offset: 1px;
 }
@@ -144,5 +174,171 @@ li {
 @media (max-width: 480px) {
   .project {
     flex-basis: 100%;
+  }
+}
+
+/* Navegação e funcionalidades de equipas/tarefas */
+header nav {
+  display: flex;
+  gap: 14px;
+  margin-right: auto;
+}
+
+header nav a,
+.button-link {
+  display: inline-block;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+header nav a:hover,
+.button-link:hover {
+  background: #eaf3f6;
+}
+
+.muted,
+.team-card small,
+.task-card small {
+  color: var(--muted);
+}
+
+.team-form,
+.task-form {
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.team-list,
+.task-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.team-card,
+.task-card {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.team-heading,
+.task-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.team-heading h2,
+.task-heading h2 {
+  margin-bottom: 6px;
+}
+
+.team-heading p,
+.task-heading p {
+  margin: 4px 0 8px;
+}
+
+.team-card h3 {
+  margin: 18px 0 4px;
+  font-size: 1rem;
+}
+
+.member-list {
+  margin-top: 8px;
+}
+
+.member-list li {
+  justify-content: space-between;
+}
+
+.member-list small,
+.task-card small {
+  display: block;
+}
+
+.member-form {
+  margin-top: 16px;
+}
+
+.member-form label {
+  flex: 1 1 240px;
+}
+
+.project-form label {
+  flex: 1 1 180px;
+}
+
+.task-form textarea,
+.task-form select,
+.task-actions select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #8b99a3;
+  border-radius: 4px;
+  background: white;
+  font: inherit;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.task-actions {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.task-actions label {
+  width: min(260px, 100%);
+}
+
+.priority {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #eef1f3;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.priority-high {
+  background: #fbe9e7;
+  color: #8d241d;
+}
+
+.priority-low {
+  background: #e4f3e8;
+  color: #1c5c31;
+}
+
+.realtime-status {
+  font-size: 0.9rem;
+}
+
+@media (max-width: 640px) {
+  header {
+    flex-wrap: wrap;
+  }
+  header nav {
+    order: 3;
+    width: 100%;
+  }
+  .team-heading,
+  .task-heading {
+    flex-direction: column;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
   }
 }
