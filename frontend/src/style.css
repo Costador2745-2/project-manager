@@ -1,0 +1,148 @@
+:root {
+  --text: #1d2b36;
+  --muted: #586874;
+  --line: #d5dde2;
+  --accent: #14607a;
+  --danger: #a8281e;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px 20px;
+}
+
+h1 {
+  margin: 0 0 24px;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+/* Cabeçalho */
+header {
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Formulários */
+form.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  width: 100%;
+}
+
+form.inline label,
+form.inline > input {
+  flex: 1 1 200px;
+}
+
+label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #8b99a3;
+  border-radius: 4px;
+  font: inherit;
+  font-weight: normal;
+}
+
+button {
+  padding: 9px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: white;
+  color: var(--accent);
+}
+
+button.danger {
+  border-color: var(--danger);
+  background: white;
+  color: var(--danger);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 3px solid #7fb9cc;
+  outline-offset: 1px;
+}
+
+/* Mensagens */
+.message {
+  margin: 16px 0;
+  padding: 10px 12px;
+  border-radius: 4px;
+}
+
+.message.error {
+  background: #fbe9e7;
+  color: var(--danger);
+}
+
+.message.success {
+  background: #e4f3e8;
+  color: #1c5c31;
+}
+
+/* Lista de projetos */
+ul {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.project {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.project small {
+  display: block;
+  color: var(--muted);
+}
+
+/* Ecrãs pequenos: os botões passam para baixo do nome */
+@media (max-width: 480px) {
+  .project {
+    flex-basis: 100%;
+  }
+}

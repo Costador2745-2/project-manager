@@ -1,6 +1,5 @@
 const app = require("./app");
-
-const PORT = 3000;
+const { PORT } = require("./config/env");
 
 app.listen(PORT, () => {
     console.log(`Servidor a correr na porta ${PORT}`);

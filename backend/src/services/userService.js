@@ -1,50 +1,31 @@
 const prisma = require("../config/prisma");
 
-async function createUser(userData) 
+async function createUser({ name, email, username })
 {
-    const user = await prisma.user.create(
-    {
-        data: userData,
-    });
-
-    return user;
+    return prisma.user.create({ data: { name, email, username } });
 }
 
-async function getUsers() 
+async function getUsers()
 {
-    const users = await prisma.user.findMany();
-
-    return users;
+    return prisma.user.findMany({ orderBy: { id: "asc" } });
 }
 
-async function getUserById(id) 
+async function getUserById(id)
 {
-    const user = await prisma.user.findUnique(
-    {
-        where: { id }
-    });
-
-    return user;
+    return prisma.user.findUnique({ where: { id } });
 }
 
-async function updateUser(id, userData) 
+async function updateUser(id, { name, email, username })
 {
-    const updatedUser = await prisma.user.update(
-    {
+    return prisma.user.update({
         where: { id },
-        data: userData
+        data: { name, email, username }
     });
-
-    return updatedUser;
 }
 
 async function deleteUser(id)
 {
-        const deletedUser = await prisma.user.delete(
-        {
-            where: { id }
-        });
-        return deletedUser;
+    return prisma.user.delete({ where: { id } });
 }
 
 module.exports = {
@@ -52,6 +33,5 @@ module.exports = {
     getUsers,
     getUserById,
     updateUser,
-    deleteUser,
-    updateUser
+    deleteUser
 };

@@ -1,6 +1,5 @@
 const express = require("express");
 const router = express.Router();
-const projectService = require("../services/projectService");
 const projectController = require("../controllers/projectController");
 
 //GET /projects

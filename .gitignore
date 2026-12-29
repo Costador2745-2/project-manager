@@ -17,3 +17,6 @@ Thumbs.db
 
 # Ficheiros de editor
 .vscode/
+
+# Resultado do build do frontend
+dist/

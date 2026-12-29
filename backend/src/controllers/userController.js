@@ -5,57 +5,67 @@ const {
     updateUser,
     deleteUser
 } = require("../services/userService");
+const { parseId, isText, isEmail } = require("../utils/validation");
 
-async function createUserController(req, res) 
+const INVALID_ID = "O id tem de ser um número inteiro maior que 0.";
+const NOT_FOUND = "Utilizador não encontrado.";
+const DUPLICATED = "O email ou username já está registado.";
+
+// Devolve a mensagem do primeiro erro encontrado, ou null se estiver tudo válido.
+function getUserError({ name, email, username })
 {
-    const userData = req.body;
-
-    // Validar o nome
-    if (typeof userData.name !== "string" || userData.name.trim() === "") 
+    if (!isText(name, 100))
     {
-        return res.status(400).json({
-            error: "O nome é obrigatório."
-        });
+        return "O nome é obrigatório e não pode ter mais de 100 caracteres.";
     }
 
-    // Validar o email
-    if (typeof userData.email !== "string" || !userData.email.includes("@")) 
+    if (!isEmail(email))
     {
-        return res.status(400).json({
-            error: "O email é inválido."
-        });
+        return "O email é inválido.";
     }
 
-    // Validar o username
-    if (typeof userData.username !== "string" || userData.username.trim() === "") 
+    if (!isText(username, 50))
     {
-        return res.status(400).json({
-            error: "O username é obrigatório."
-        });
+        return "O username é obrigatório e não pode ter mais de 50 caracteres.";
     }
 
-    try 
-    {
-    const user = await createUser(userData);
-
-    return res.status(201).json(user);
-
-    } catch (error) {
-
-    if (error.code === "P2002") 
-    {
-        return res.status(409).json({
-            error: "O email ou username já está registado."
-        });
-    }
-
-    console.error(error);
-
-    return res.status(500).json(
-    {
-        error: "Erro interno do servidor."
-    });
+    return null;
 }
+
+// Fica só com os campos permitidos.
+function cleanUserData({ name, email, username })
+{
+    return {
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        username: username.trim()
+    };
+}
+
+async function createUserController(req, res)
+{
+    const userData = req.body || {};
+    const userError = getUserError(userData);
+
+    if (userError)
+    {
+        return res.status(400).json({ error: userError });
+    }
+
+    try
+    {
+        const user = await createUser(cleanUserData(userData));
+        return res.status(201).json(user);
+    }
+    catch (error)
+    {
+        if (error.code === "P2002")
+        {
+            return res.status(409).json({ error: DUPLICATED });
+        }
+
+        throw error;
+    }
 }
 
 async function getUsersController(req, res)
@@ -64,90 +74,88 @@ async function getUsersController(req, res)
     return res.status(200).json(users);
 }
 
-async function getUserByIdController(req, res) 
+async function getUserByIdController(req, res)
 {
-    const urlID = Number(req.params.id);
+    const id = parseId(req.params.id);
 
-    if (!Number.isInteger(urlID) || urlID <= 0) 
+    if (!id)
     {
-        return res.status(400).json(
-        {
-            error: "Id inserido inválido, digite um número maior que 0."
-        });
+        return res.status(400).json({ error: INVALID_ID });
     }
 
-    const user = await getUserById(urlID);
+    const user = await getUserById(id);
 
-    if (!user) 
+    if (!user)
     {
-        return res.status(404).json(
-        {
-            error: "Usuário não encontrado."
-        });
+        return res.status(404).json({ error: NOT_FOUND });
     }
 
     return res.status(200).json(user);
 }
 
-async function updateUserController(req, res) {
-    const urlID = Number(req.params.id);
-    const userData = req.body;
+async function updateUserController(req, res)
+{
+    const id = parseId(req.params.id);
 
-    if (!Number.isInteger(urlID) || urlID <= 0) {
-        return res.status(400).json({
-            error: "ID inserido inválido."
-        });
+    if (!id)
+    {
+        return res.status(400).json({ error: INVALID_ID });
     }
 
-    try {
-        const updatedUser = await updateUser(urlID, userData);
+    const currentUser = await getUserById(id);
 
+    if (!currentUser)
+    {
+        return res.status(404).json({ error: NOT_FOUND });
+    }
+
+    // Os campos que não forem enviados mantêm o valor atual.
+    const userData = { ...currentUser, ...req.body };
+    const userError = getUserError(userData);
+
+    if (userError)
+    {
+        return res.status(400).json({ error: userError });
+    }
+
+    try
+    {
+        const updatedUser = await updateUser(id, cleanUserData(userData));
         return res.status(200).json(updatedUser);
-
-    } catch (error) {
-        if (error.code === "P2025") {
-            return res.status(404).json({
-                error: "Utilizador não encontrado."
-            });
+    }
+    catch (error)
+    {
+        if (error.code === "P2002")
+        {
+            return res.status(409).json({ error: DUPLICATED });
         }
 
-        console.error(error);
-
-        return res.status(500).json({
-            error: "Erro interno do servidor."
-        });
+        throw error;
     }
 }
 
 async function deleteUserController(req, res)
 {
-    const urlID = Number(req.params.id);
+    const id = parseId(req.params.id);
 
-    if (!Number.isInteger(urlID) || urlID <= 0) 
+    if (!id)
     {
-        return res.status(400).json(
-        {
-            error: "ID inserido inválido."
-        });
+        return res.status(400).json({ error: INVALID_ID });
     }
-    try 
-    {
-        const deletedUser = await deleteUser(urlID);
-        return res.status(200).json(deletedUser);
-    } catch (error) {
-            if (error.code === "P2025") 
-            {
-                return res.status(404).json(
-                {
-                    error: "Utilizador não encontrado."
-                });
-            }
 
-        console.error(error);
-        return res.status(500).json(
+    try
+    {
+        const deletedUser = await deleteUser(id);
+        return res.status(200).json(deletedUser);
+    }
+    catch (error)
+    {
+        if (error.code === "P2025")
         {
-            error: "Erro interno do servidor."
-        });
+            return res.status(404).json({ error: NOT_FOUND });
+        }
+
+        throw error;
     }
 }
 

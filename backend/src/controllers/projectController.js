@@ -1,106 +1,102 @@
 const projectService = require("../services/projectService");
+const { parseId, isText } = require("../utils/validation");
 
-function getProjects(req, res)
+const INVALID_ID = "O id tem de ser um número inteiro maior que 0.";
+const INVALID_NAME = "O nome do projeto é obrigatório e não pode ter mais de 100 caracteres.";
+const NOT_FOUND = "Projeto não encontrado.";
+
+async function getProjects(req, res)
 {
-    return res.status(200).json(projectService.projects);
+    const projects = await projectService.getProjects();
+    return res.status(200).json(projects);
 }
 
-function getProjectById(req, res)
+async function getProjectById(req, res)
 {
-    const urlID = Number(req.params.id);
-        if(!Number.isInteger(urlID) || urlID <=0)
-        {
-            return res.status(400).json({
-                message: "Id inserido invalido, digite um numero maior que 0."
-            });
-        }
-    
-        for(let i = 0; i < projectService.projects.length; i++)
-        {
-            if(projectService.projects[i].id === urlID)
-            {
-                return res.status(200).json(projectService.projects[i]);
-            }
-        }
-        return res.status(404).json({
-            message: "Id não encontrado na lista de projetos."
-        });
-}
+    const id = parseId(req.params.id);
 
-function createProject(req, res)
-{
-    if(typeof req.body.name !== "string" || req.body.name.trim() === "")
+    if (!id)
     {
-        return res.status(400).json({
-        message: "Nome de projeto invalido."
-        });
+        return res.status(400).json({ error: INVALID_ID });
     }
-    else
+
+    const project = await projectService.getProjectById(id);
+
+    if (!project)
     {
-        const newProject = 
+        return res.status(404).json({ error: NOT_FOUND });
+    }
+
+    return res.status(200).json(project);
+}
+
+async function createProject(req, res)
+{
+    const { name } = req.body || {};
+
+    if (!isText(name, 100))
+    {
+        return res.status(400).json({ error: INVALID_NAME });
+    }
+
+    const project = await projectService.createProject(name.trim());
+    return res.status(201).json(project);
+}
+
+async function updateProject(req, res)
+{
+    const id = parseId(req.params.id);
+    const { name } = req.body || {};
+
+    if (!id)
+    {
+        return res.status(400).json({ error: INVALID_ID });
+    }
+
+    if (!isText(name, 100))
+    {
+        return res.status(400).json({ error: INVALID_NAME });
+    }
+
+    try
+    {
+        const project = await projectService.updateProject(id, name.trim());
+        return res.status(200).json(project);
+    }
+    catch (error)
+    {
+        if (error.code === "P2025")
         {
-            id: projectService.getNextProjectId(),
-            name: req.body.name.trim()
-        };
-        projectService.projects.push(newProject)
-            
-        return res.status(201).json(newProject);
+            return res.status(404).json({ error: NOT_FOUND });
+        }
+
+        throw error;
     }
 }
 
-function updateProject(req, res)
+async function deleteProject(req, res)
 {
-    const urlID = Number(req.params.id);
-    
-        if(!Number.isInteger(urlID) || urlID <=0)
-        {
-            return res.status(400).json({
-                message: "Id inserido invalido, digite um numero maior que 0."
-            });
-        }
-        if(typeof req.body.name !== "string" || req.body.name.trim() === "")
-        {
-            return res.status(400).json({
-                message: "Nome de projeto inserido invalido."
-            });
-        }
-    
-        for(let i = 0; i < projectService.projects.length; i++)
-        {
-            if(projectService.projects[i].id === urlID)
-            {
-                projectService.projects[i].name = req.body.name.trim();
-                return res.status(200).json(projectService.projects[i])
-            }
-        }
-        return res.status(404).json({
-            message: "Id não encontrado na lista de projetos."
-        });
-}
+    const id = parseId(req.params.id);
 
-function deleteProject(req, res)
-{
-    const urlID = Number(req.params.id);
-    
-        if(!Number.isInteger(urlID) || urlID <=0)
+    if (!id)
+    {
+        return res.status(400).json({ error: INVALID_ID });
+    }
+
+    try
+    {
+        const project = await projectService.deleteProject(id);
+        return res.status(200).json(project);
+    }
+    catch (error)
+    {
+        if (error.code === "P2025")
         {
-            return res.status(400).json({
-                message: "Id inserido invalido, digite um numero maior que 0."
-            });
+            return res.status(404).json({ error: NOT_FOUND });
         }
-        for(let i = 0; i < projectService.projects.length; i++)
-        {
-            if(projectService.projects[i].id === urlID)
-            {
-                projectService.projects.splice(i,1)
-                return res.status(200).json({
-                    message: "Objeto removido com sucesso."
-                })
-            }
-        }
-        return res.status(404).json({
-            message: "Id não encontrado na lista de projetos."
-        });
+
+        throw error;
+    }
 }
 
 module.exports = {
