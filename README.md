@@ -1,305 +1,501 @@
-# Projeto — Plataforma de Gestão de Projetos e Tarefas
+# Plataforma de Gestão de Projetos e Tarefas
 
 **Unidade Curricular:** Laboratório de Desenvolvimento de Software  
 **Ano letivo:** 2026/2027  
-**Tecnologias:** Node.js, Express, PostgreSQL, Prisma ORM, REST e React
-**Estudantes:** Diogo Costa, Rodrigo Nogueira, Ricardo Kanhoca
+**Projeto:** Projeto Aplicado — desenvolvimento colaborativo de uma aplicação integrada  
+**Tecnologias principais:** Node.js, Express, PostgreSQL, Prisma ORM, REST, JWT e React  
+**Elementos do grupo:** Diogo Costa, Rodrigo Nogueira e Ricardo Kanhoca
+
 ---
 
-## 1. Introdução
+## 1. Enquadramento e objetivo
 
-O objetivo deste projeto é desenvolver uma aplicação de gestão de projetos e tarefas que permita organizar utilizadores, equipas, projetos e respetivas tarefas.
+O projeto consiste no desenvolvimento de uma plataforma Web para gestão de projetos. A aplicação permite o registo e a autenticação de utilizadores, bem como a criação e gestão de projetos, respeitando as permissões de cada utilizador.
 
-A aplicação pretende disponibilizar uma API REST para permitir a criação, consulta, atualização e eliminação dos diferentes recursos.
+A solução segue uma arquitetura cliente-servidor. O backend disponibiliza uma API REST desenvolvida com Node.js e Express, os dados são persistidos numa base de dados PostgreSQL através do Prisma ORM e a interface Web é desenvolvida em React.
 
-O backend utiliza Node.js e Express, enquanto a persistência dos dados é assegurada através de uma base de dados PostgreSQL, com recurso ao Prisma ORM.
+O projeto encontra-se em desenvolvimento. Este README descreve as funcionalidades presentes na versão atual do código e identifica separadamente os componentes que ainda estão planeados.
 
-A interface Web foi desenvolvida em React e comunica com o backend apenas através da API. A autenticação e a autorização ainda não estão implementadas.
+### 1.1. Tipos de utilizador
 
-O projeto será desenvolvido progressivamente, começando pela implementação da estrutura do backend e das operações CRUD fundamentais.
+A aplicação prevê dois papéis:
+
+- **`USER`** — pode consultar e gerir os seus próprios projetos e os dados da sua conta.
+- **`ADMIN`** — pode consultar todos os utilizadores e todos os projetos, além das operações permitidas a um utilizador normal.
+
+A autorização é verificada no backend. O cliente não pode atribuir a si próprio um papel nem indicar o proprietário de um projeto para contornar as permissões.
 
 ## 2. Tecnologias utilizadas
 
-As principais tecnologias utilizadas ou previstas para o projeto são:
-
-| Tecnologia | Finalidade | Estado |
+| Tecnologia | Finalidade | Estado na versão atual |
 |---|---|---|
-| Node.js | Ambiente de execução JavaScript | Implementado |
-| Express | Framework para desenvolvimento da API | Implementado |
+| Node.js | Ambiente de execução JavaScript do backend | Implementado |
+| Express | Framework HTTP e definição das rotas da API | Implementado |
 | PostgreSQL | Sistema de gestão da base de dados | Implementado |
-| Prisma ORM | Comunicação entre a aplicação e a base de dados | Implementado |
-| REST | Interface de comunicação HTTP | Implementado |
-| Postman | Testes dos endpoints HTTP | Utilizado |
-| React (Vite) | Desenvolvimento da interface frontend | Implementado |
-| GraphQL ou WebSockets | Interface ou técnica alternativa de comunicação | Por implementar |
-| JWT | Autenticação dos utilizadores | Por implementar |
-| bcrypt | Hash e verificação de passwords | Por implementar |
+| Prisma ORM | Modelação e acesso à base de dados | Implementado |
+| REST / HTTP / JSON | Comunicação principal entre clientes e backend | Implementado |
+| React | Desenvolvimento da interface Web | Implementado |
+| Vite | Ambiente de desenvolvimento e build do frontend | Implementado |
+| JWT / `jsonwebtoken` | Emissão e validação de tokens de autenticação | Implementado |
+| `bcryptjs` | Hash e verificação de passwords | Implementado |
+| `express-rate-limit` | Limitação de tentativas de autenticação | Implementado no login |
+| Postman | Testes manuais dos endpoints HTTP | Utilizado no desenvolvimento, segundo o registo da equipa |
+| GraphQL, gRPC ou WebSockets | Comunicação alternativa à API REST | Por implementar |
+| Mecanismo de comunicação assíncrona | Comunicação entre componentes/processos | Por implementar |
 
-## 3. Estrutura da implementação
+## 3. Arquitetura e organização do projeto
+
+A aplicação está dividida em dois componentes principais:
+
+- **Backend:** disponibiliza a API, aplica as regras de negócio, autentica e autoriza os pedidos e acede à base de dados.
+- **Frontend:** disponibiliza a interface Web e comunica com o backend através de pedidos HTTP à API.
+
+Estrutura principal:
 
 ```text
-backend/
-├── prisma/
-│   ├── schema.prisma
-│   └── migrations/
-├── src/
-│   ├── config/        (env.js, prisma.js)
-│   ├── controllers/   (project, user)
-│   ├── routes/        (project, user)
-│   ├── services/      (project, user)
-│   ├── utils/         (validation.js)
-│   ├── app.js
-│   └── server.js
-└── .env.example
-
-frontend/
-├── src/
-│   ├── components/    (Field, Message, ProjectItem)
-│   ├── pages/         (ProjectsPage)
-│   ├── api.js         (pedidos à API)
-│   ├── App.jsx
-│   └── main.jsx
-└── .env.example
+project-manager/
+├── backend/
+│   ├── prisma/
+│   │   ├── migrations/
+│   │   └── schema.prisma
+│   ├── scripts/
+│   │   └── makeAdmin.js
+│   ├── src/
+│   │   ├── config/
+│   │   │   ├── env.js
+│   │   │   └── prisma.js
+│   │   ├── controllers/
+│   │   │   ├── authController.js
+│   │   │   ├── projectController.js
+│   │   │   └── userController.js
+│   │   ├── middleware/
+│   │   │   └── auth.js
+│   │   ├── routes/
+│   │   │   ├── authRoutes.js
+│   │   │   ├── projectRoutes.js
+│   │   │   └── userRoutes.js
+│   │   ├── services/
+│   │   │   ├── authService.js
+│   │   │   ├── projectService.js
+│   │   │   └── userService.js
+│   │   ├── utils/
+│   │   │   └── validation.js
+│   │   ├── app.js
+│   │   └── server.js
+│   ├── .env.example
+│   ├── package.json
+│   └── package-lock.json
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── api.js
+│   │   ├── session.js
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── .env.example
+│   ├── index.html
+│   ├── package.json
+│   └── package-lock.json
+├── .gitignore
+└── README.md
 ```
 
-### 3.1. Organização do backend
-
-O backend utiliza uma arquitetura dividida em diferentes responsabilidades:
+### 3.1. Responsabilidades do backend
 
 | Componente | Responsabilidade |
 |---|---|
-| `src/server.js` | Inicialização do servidor Express |
-| `src/app.js` | Configuração da aplicação e registo das rotas e middleware |
-| `src/config/env.js` | Leitura e verificação das variáveis de ambiente |
-| `src/config/prisma.js` | Inicialização e exportação do cliente Prisma |
-| `src/routes/` | Definição dos endpoints da API |
-| `src/controllers/` | Receção dos pedidos HTTP, validação e respostas |
-| `src/services/` | Implementação da lógica de acesso aos dados |
-| `prisma/schema.prisma` | Definição dos modelos da base de dados |
-| `prisma/migrations/` | Histórico das migrações da base de dados |
+| `src/server.js` | Inicia o servidor HTTP e define a porta de escuta. |
+| `src/app.js` | Configura o Express, o CORS, o JSON, as rotas e o tratamento global de erros. |
+| `src/config/env.js` | Carrega e valida as variáveis de ambiente obrigatórias. |
+| `src/config/prisma.js` | Disponibiliza o cliente Prisma utilizado pelos serviços. |
+| `src/routes/` | Associa os métodos e caminhos HTTP aos controllers e middleware. |
+| `src/controllers/` | Valida os dados do pedido e constrói as respostas HTTP. |
+| `src/services/` | Executa a lógica de acesso e alteração dos dados. |
+| `src/middleware/auth.js` | Valida o token JWT e aplica regras de autorização. |
+| `src/utils/validation.js` | Contém funções de validação reutilizadas pelos controllers. |
+| `prisma/schema.prisma` | Define os modelos, campos, relações e restrições da base de dados. |
+| `prisma/migrations/` | Guarda as migrações da estrutura da base de dados. |
 
-Esta separação permite organizar o código e evitar que toda a lógica da aplicação fique concentrada num único ficheiro.
+O percurso de um pedido protegido é, de forma simplificada:
 
-O percurso de um pedido é o seguinte:
-
-1. O cliente envia um pedido HTTP.
+1. O cliente envia um pedido HTTP para a API.
 2. O Express encaminha o pedido para a rota correspondente.
-3. A rota chama o Controller responsável.
-4. O Controller valida os dados recebidos.
-5. O Controller chama o Service.
-6. O Service utiliza o Prisma para comunicar com o PostgreSQL.
-7. O resultado regressa ao Controller, que envia a resposta HTTP ao cliente.
+3. O middleware valida o token JWT e identifica o utilizador.
+4. O controller valida os parâmetros e os dados recebidos.
+5. O controller chama o service responsável pela operação.
+6. O service utiliza o Prisma ORM para consultar ou alterar os dados no PostgreSQL.
+7. O controller devolve a resposta HTTP ao cliente.
 
-### 3.2. Modelo de dados
+### 3.2. Responsabilidades do frontend
 
-**User**
+O frontend utiliza React e Vite. As páginas implementadas permitem criar uma conta, iniciar sessão e gerir projetos. Os pedidos à API estão centralizados em `src/api.js`, enquanto `src/session.js` trata da sessão no browser.
 
-- `id`: identificador único, gerado automaticamente.
-- `name`: nome do utilizador.
-- `email`: endereço de email, com restrição de unicidade.
-- `username`: nome de utilizador, com restrição de unicidade.
+A interface inclui componentes reutilizáveis para campos de formulário, mensagens e apresentação de projetos. A aplicação apresenta estados de carregamento, sucesso e erro nas operações principais de projetos.
 
-**Project**
+## 4. Modelo de dados e persistência
 
-- `id`: identificador único, gerado automaticamente.
-- `name`: nome do projeto.
-- `createdAt`: data de criação.
+Na versão atual estão definidos dois modelos no Prisma: `User` e `Project`.
 
-### 3.3. Persistência dos dados
+### 4.1. User
 
-A aplicação utiliza PostgreSQL como sistema de gestão da base de dados.
+Representa uma pessoa registada na plataforma.
 
-A comunicação entre o backend e a base de dados é realizada através do Prisma ORM.
+| Campo | Descrição |
+|---|---|
+| `id` | Identificador único, gerado automaticamente. |
+| `name` | Nome do utilizador. |
+| `email` | Email único do utilizador. |
+| `username` | Nome de utilizador único. |
+| `passwordHash` | Hash bcrypt da password; não é devolvido pela API. |
+| `role` | Papel do utilizador: `USER` ou `ADMIN`; por omissão, `USER`. |
 
-Existem duas migrações:
+### 4.2. Project
 
-- `init`: cria a tabela `User`.
-- `projects`: cria a tabela `Project`.
+Representa um projeto criado por um utilizador.
 
-A utilização de migrações permite controlar as alterações efetuadas à estrutura da base de dados ao longo do desenvolvimento.
+| Campo | Descrição |
+|---|---|
+| `id` | Identificador único, gerado automaticamente. |
+| `name` | Nome do projeto. |
+| `createdAt` | Data e hora de criação, preenchida automaticamente. |
+| `ownerId` | Identificador do utilizador proprietário do projeto. |
+| `owner` | Relação com o utilizador proprietário. |
 
-## 4. Instalação e execução
+Um utilizador pode ter vários projetos e cada projeto pertence a um único utilizador. A relação está configurada com eliminação em cascata: quando um utilizador é eliminado, os seus projetos também são eliminados.
 
-### 4.1. Requisitos
+### 4.3. Migrações
+
+O histórico atual contém três migrações:
+
+1. `init` — cria a tabela `User` e as restrições de unicidade de `email` e `username`.
+2. `projects` — cria a tabela `Project`.
+3. `auth` — acrescenta `passwordHash` e `role` a `User`, acrescenta `ownerId` a `Project` e cria a relação entre as tabelas.
+
+**Atenção à migração `auth`:** os utilizadores criados antes desta migração ficam com um hash vazio e não conseguem iniciar sessão. Os projetos anteriores são eliminados pela própria migração porque ainda não tinham proprietário associado. Em bases de dados com dados importantes, deve existir uma cópia de segurança antes de aplicar esta migração.
+
+## 5. Instalação e execução local
+
+A execução local da interface, do backend e da base de dados é necessária para demonstrar a aplicação.
+
+### 5.1. Pré-requisitos
 
 - Node.js 22.12 ou superior.
-- PostgreSQL, com uma base de dados chamada `project_manager`.
+- npm (incluído com Node.js).
+- PostgreSQL em execução.
+- Uma base de dados PostgreSQL chamada `project_manager`.
 
-### 4.2. Backend
+### 5.2. Configurar e executar o backend
 
-Na pasta `backend`:
+Abrir um terminal na pasta `backend`:
 
 ```bash
+cd backend
 npm install
 ```
 
-Criar o ficheiro `.env` a partir de `.env.example` e preencher `DATABASE_URL`. O `.env` contém informação sensível e não deve ser enviado para o GitHub.
+Criar um ficheiro `.env` com base no exemplo:
+
+**Windows PowerShell:**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+**macOS / Linux:**
+
+```bash
+cp .env.example .env
+```
+
+Editar `backend/.env` e preencher os valores:
+
+```env
+DATABASE_URL="postgresql://UTILIZADOR:PASSWORD@localhost:5432/project_manager?schema=public"
+JWT_SECRET=COLOCAR_UMA_CHAVE_ALEATORIA_COM_PELO_MENOS_32_CARACTERES
+CORS_ORIGIN="http://localhost:5173"
+PORT=3000
+```
+
+Substituir `UTILIZADOR` e `PASSWORD` pelas credenciais locais do PostgreSQL. O `JWT_SECRET` deve ser um valor aleatório com pelo menos 32 caracteres. Pode ser gerado com:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Aplicar as migrações e gerar o cliente Prisma:
 
 ```bash
 npx prisma migrate deploy
 npx prisma generate
+```
+
+Iniciar o servidor:
+
+```bash
 npm start
 ```
 
-O servidor fica disponível em `http://localhost:3000`.
+Por omissão, a API fica disponível em `http://localhost:3000`.
 
-### 4.3. Frontend
+### 5.3. Configurar e executar o frontend
 
-Noutro terminal, na pasta `frontend`:
+Abrir outro terminal na pasta `frontend`:
 
 ```bash
+cd frontend
 npm install
+```
+
+O frontend utiliza `http://localhost:3000` como endereço da API por omissão. Para definir outro endereço, criar `frontend/.env` a partir do exemplo e configurar `VITE_API_URL`:
+
+```env
+VITE_API_URL=http://localhost:3000
+```
+
+Iniciar a interface:
+
+```bash
 npm run dev
 ```
 
-A interface fica disponível em `http://localhost:5173`. Só é necessário criar um `.env` (a partir de `.env.example`) se a API estiver noutro endereço.
+A interface fica disponível em `http://localhost:5173`.
 
-## 5. API REST
+### 5.4. Criar uma conta de administrador
 
-Endereço base: `http://localhost:3000`. Os pedidos e as respostas são em JSON.
+O registo normal cria utilizadores com o papel `USER`. Para promover uma conta já registada a administradora, executar na pasta `backend`:
 
-| Método | Endpoint | Operação |
-|---|---|---|
-| GET | `/users` | Consultar todos os utilizadores |
-| GET | `/users/:id` | Consultar um utilizador |
-| POST | `/users` | Criar um utilizador |
-| PUT | `/users/:id` | Atualizar um utilizador |
-| DELETE | `/users/:id` | Eliminar um utilizador |
-| GET | `/projects` | Consultar todos os projetos |
-| GET | `/projects/:id` | Consultar um projeto |
-| POST | `/projects` | Criar um projeto |
-| PUT | `/projects/:id` | Atualizar um projeto |
-| DELETE | `/projects/:id` | Eliminar um projeto |
+```bash
+npm run make-admin -- email@exemplo.pt
+```
 
-### 5.1. Exemplo de utilização
+Substituir o endereço pelo email da conta que deve receber o papel `ADMIN`. Este comando altera o papel diretamente na base de dados; não deve ser disponibilizado a utilizadores comuns.
+
+### 5.5. Configurações e segredos
+
+Os ficheiros `.env` contêm credenciais e segredos e não devem ser adicionados ao Git. O repositório inclui ficheiros `.env.example` sem valores secretos reais. Cada elemento do grupo deve criar os seus próprios ficheiros `.env` localmente.
+
+## 6. API REST
+
+A API utiliza HTTP e JSON. Endereço base local: `http://localhost:3000`.
+
+### 6.1. Endpoints disponíveis
+
+| Método | Endpoint | Operação | Acesso |
+|---|---|---|---|
+| `POST` | `/users` | Registar um utilizador | Público |
+| `POST` | `/auth/login` | Iniciar sessão e obter um token JWT | Público |
+| `GET` | `/users` | Consultar todos os utilizadores | `ADMIN` |
+| `GET` | `/users/:id` | Consultar um utilizador | Próprio utilizador ou `ADMIN` |
+| `PUT` | `/users/:id` | Atualizar nome, email e/ou username | Próprio utilizador ou `ADMIN` |
+| `DELETE` | `/users/:id` | Eliminar um utilizador | Próprio utilizador ou `ADMIN` |
+| `GET` | `/projects` | Consultar projetos | Utilizador autenticado; `ADMIN` consulta todos |
+| `GET` | `/projects/:id` | Consultar um projeto | Proprietário ou `ADMIN` |
+| `POST` | `/projects` | Criar um projeto | Utilizador autenticado |
+| `PUT` | `/projects/:id` | Alterar o nome de um projeto | Proprietário ou `ADMIN` |
+| `DELETE` | `/projects/:id` | Eliminar um projeto | Proprietário ou `ADMIN` |
+
+As rotas de projetos exigem autenticação. Para utilizadores com papel `USER`, as consultas e alterações ficam limitadas aos projetos de que são proprietários. O papel `ADMIN` permite consultar e gerir todos os projetos.
+
+### 6.2. Registo de utilizador
+
+Pedido:
+
+```http
+POST /users
+Content-Type: application/json
+```
+
+Corpo JSON:
+
+```json
+{
+  "name": "João Silva",
+  "email": "joao@example.com",
+  "username": "joaosilva",
+  "password": "password123"
+}
+```
+
+Quando os dados são válidos, a API cria o utilizador e responde com o código `201 Created`. A password é guardada como hash e não é devolvida na resposta.
+
+### 6.3. Iniciar sessão
+
+Pedido:
+
+```http
+POST /auth/login
+Content-Type: application/json
+```
+
+Corpo JSON:
+
+```json
+{
+  "email": "joao@example.com",
+  "password": "password123"
+}
+```
+
+Em caso de sucesso, a resposta inclui o token JWT e os dados públicos do utilizador. O token tem validade de uma hora.
+
+### 6.4. Utilizar o token
+
+Os endpoints protegidos recebem o token no cabeçalho `Authorization`, usando o esquema Bearer:
+
+```http
+Authorization: Bearer <token>
+```
+
+Exemplo de criação de um projeto:
 
 ```http
 POST /projects
+Authorization: Bearer <token>
 Content-Type: application/json
-
-{ "name": "Website da empresa" }
 ```
 
-Em caso de erro, a resposta tem sempre o formato `{ "error": "mensagem" }`.
+Corpo JSON:
 
-## 6. Validação e tratamento de erros
+```json
+{
+  "name": "Website da empresa"
+}
+```
 
-### 6.1. Validação
+O proprietário do projeto é obtido a partir do utilizador autenticado; não deve ser enviado pelo cliente.
 
-O backend valida sempre os dados, mesmo que o frontend já os tenha validado:
-
-- Nome do utilizador e do projeto: obrigatório, até 100 caracteres.
-- Username: obrigatório, até 50 caracteres.
-- Email: formato válido.
-- Identificadores: números inteiros positivos.
-
-### 6.2. Códigos HTTP
+### 6.5. Códigos e formato de erro
 
 | Código | Significado |
 |---|---|
-| 200 | Pedido realizado com sucesso |
-| 201 | Recurso criado |
-| 400 | Dados ou identificador inválido |
-| 404 | Recurso não encontrado |
-| 409 | Email ou username já registado |
-| 500 | Erro interno do servidor |
+| `200` | Pedido realizado com sucesso |
+| `201` | Recurso criado |
+| `400` | Dados ou identificador inválido |
+| `401` | Autenticação em falta, token inválido/expirado ou credenciais inválidas |
+| `403` | Utilizador autenticado sem permissão para a operação |
+| `404` | Rota ou recurso não encontrado; também utilizado para não revelar projetos de outros utilizadores |
+| `409` | Email ou username já registado |
+| `429` | Limite de tentativas de login atingido |
+| `500` | Erro interno do servidor |
 
-## 7. Funcionalidades por implementar
+As respostas de erro da API usam o formato JSON:
 
-O projeto encontra-se em desenvolvimento. As seguintes funcionalidades fazem parte dos próximos objetivos.
+```json
+{
+  "error": "Descrição do erro."
+}
+```
 
-### 7.1. Gestão de Teams
+## 7. Validação e segurança
 
-Será implementada a gestão de equipas, permitindo:
+A validação é realizada no backend, independentemente das validações presentes na interface.
 
-- Criar equipas.
-- Consultar equipas.
-- Atualizar informação das equipas.
-- Eliminar equipas.
+### 7.1. Validações existentes
+
+- Nome de utilizador: obrigatório, até 100 caracteres.
+- Nome de projeto: obrigatório, até 100 caracteres.
+- Username: obrigatório, até 50 caracteres.
+- Email: formato validado e até 254 caracteres.
+- Password: entre 8 e 72 bytes, de acordo com o limite utilizado pelo bcrypt.
+- Identificadores: números inteiros positivos dentro do limite do tipo `Int` do PostgreSQL.
+- Email e username: têm de ser únicos.
+
+### 7.2. Medidas de segurança existentes
+
+| Risco | Medida implementada |
+|---|---|
+| Exposição de passwords | As passwords são guardadas com hash bcrypt; o hash não é incluído nas respostas da API. |
+| Acesso a endpoints protegidos | Middleware valida o token JWT no backend. |
+| Token falsificado ou expirado | JWT assinado com HS256, verificado com o algoritmo permitido e com validade de uma hora. |
+| Acesso a projetos de outros utilizadores | As consultas e operações de projeto são limitadas pelo proprietário; o acesso indevido não revela o projeto. |
+| Cliente tentar escolher o próprio papel ou proprietário | O papel e o proprietário são determinados no backend e não aceites como autoridade a partir do pedido do cliente. |
+| Tentativas repetidas de login | Limite de 10 tentativas falhadas por endereço IP em 15 minutos. |
+| Exposição de segredos | Variáveis de ambiente e ficheiros `.env` ignorados pelo Git. |
+| Mensagens de erro com detalhes internos | O tratamento global não devolve detalhes internos do servidor ao cliente. |
+
+**Limitação conhecida:** o token de sessão é guardado no `localStorage` do browser. Esta opção é simples, mas um script malicioso executado na origem da aplicação poderia aceder ao token caso existisse uma vulnerabilidade XSS.
+
+## 8. Funcionalidades por desenvolver
+
+As funcionalidades seguintes fazem parte do âmbito previsto, mas não estão presentes na versão atual do código analisado.
+
+### 8.1. Gestão de equipas (`Teams`)
+
+- Criar, consultar, atualizar e eliminar equipas.
 - Associar utilizadores às equipas.
 
-### 7.2. Gestão de Tasks
+### 8.2. Gestão de tarefas (`Tasks`)
 
-Será implementado um sistema de gestão de tarefas associado aos projetos.
+- Criar e gerir tarefas associadas a projetos.
+- Definir título, descrição, estado, prioridade, data e utilizador responsável.
+- Considerar estados como `TODO`, `IN_PROGRESS` e `DONE`.
 
-Cada tarefa deverá permitir armazenar informação como:
+### 8.3. Comentários (`Comments`)
 
-- Identificador.
-- Título.
-- Descrição.
-- Estado.
-- Prioridade.
-- Data de criação.
-- Projeto associado.
-- Utilizador responsável.
+- Associar comentários a tarefas e ao utilizador que os criou.
 
-Os estados previstos incluem:
+### 8.4. Comunicação alternativa e assíncrona
 
-- `TODO`
-- `IN_PROGRESS`
-- `DONE`
+- Implementar e demonstrar pelo menos uma técnica de comunicação alternativa abordada na unidade curricular, como GraphQL, gRPC ou WebSockets.
+- Implementar e demonstrar pelo menos uma alternativa de comunicação assíncrona.
+- Integrar estas técnicas num cenário funcional da aplicação, em vez de as apresentar como demonstrações isoladas.
 
-### 7.3. Gestão de Comments
+### 8.5. Programa cliente independente
 
-Será implementada a possibilidade de adicionar comentários às tarefas.
+- Desenvolver um programa autónomo, executado separadamente da interface Web.
+- Consumir a API documentada.
+- Demonstrar pelo menos uma consulta e uma operação que altere ou provoque uma ação no sistema.
+- Tratar erros e indisponibilidade e respeitar a autenticação e autorização.
 
-Os comentários deverão estar associados à tarefa correspondente e ao utilizador que os criou.
+### 8.6. Documentação da API
 
-### 7.4. Autenticação e autorização
+- Completar o contrato da API para clientes externos, incluindo endpoints/operações, parâmetros, formatos, respostas, erros e autenticação.
+- Avaliar a utilização de OpenAPI/Swagger para documentar a API.
 
-- Registo de utilizadores e login.
-- Hash de passwords através de bcrypt.
-- Autenticação através de JWT.
-- Controlo de permissões e verificação de propriedade dos projetos.
+## 9. Testes e qualidade
 
-### 7.5. Comunicação alternativa e assíncrona
+Os testes manuais dos endpoints HTTP têm sido realizados durante o desenvolvimento com ferramentas como o Postman, de acordo com a documentação de trabalho da equipa.
 
-Para além da API REST, será implementada pelo menos uma técnica alternativa de comunicação, como GraphQL ou WebSockets.
+Na versão atual do repositório não está configurada uma suite de testes automatizados: o script `test` do `backend/package.json` é ainda um marcador provisório. É necessário desenvolver e documentar testes que cubram, pelo menos:
 
-Será também implementado um mecanismo de comunicação assíncrona para suportar funcionalidades como notificações ou processamento de operações em segundo plano.
+- Registo com dados válidos e inválidos.
+- Tentativas de registo com email ou username duplicado.
+- Login com credenciais válidas e inválidas.
+- Pedidos protegidos sem token, com token inválido e com token expirado.
+- Acesso de `USER` a dados próprios e tentativas de acesso a dados de outros utilizadores.
+- Operações de `ADMIN` sobre utilizadores e projetos.
+- Criação, consulta, atualização e eliminação de projetos.
+- Identificadores inválidos e recursos inexistentes.
+- Fluxo de utilização do programa cliente independente, quando este for desenvolvido.
 
-Estas funcionalidades serão integradas de acordo com os requisitos da unidade curricular.
+Os passos para executar os testes e as respetivas evidências devem ser acrescentados a esta documentação quando estiverem disponíveis.
 
-### 7.6. Cliente independente
+## 10. Utilização de ferramentas de Inteligência Artificial
 
-Será desenvolvido um programa cliente independente da aplicação Web, que consome a API através de pedidos HTTP.
+A utilização de ferramentas de Inteligência Artificial deve ser declarada de acordo com o enunciado da unidade curricular. A declaração final do grupo deverá identificar as ferramentas efetivamente utilizadas, a finalidade e os contributos relevantes para o desenvolvimento.
 
-Este cliente deverá demonstrar operações de consulta e alteração de dados, respeitando os mecanismos de autenticação e autorização implementados.
+De acordo com a documentação de trabalho da equipa, o Claude foi utilizado como apoio à implementação da persistência de projetos, da autenticação e autorização e do frontend. O ChatGPT foi utilizado como apoio à compreensão de conceitos, análise de dúvidas e revisão/estruturação desta documentação. Antes da entrega, o grupo deve confirmar que esta descrição corresponde à utilização efetiva de cada ferramenta e acrescentar outros contributos relevantes, caso existam.
 
-## 8. Testes e qualidade
+## 11. Elementos do grupo e colaboração
 
-Atualmente, foram utilizados pedidos HTTP através do Postman para testar as operações CRUD de utilizadores.
+- Diogo Costa
+- Rodrigo Nogueira
+- Ricardo Kanhoca
 
-Ainda será necessário desenvolver uma estratégia de testes mais completa.
+O projeto é desenvolvido num repositório Git partilhado. O histórico de commits deve permitir acompanhar a evolução da aplicação e a participação dos elementos. A distribuição concreta das tarefas e responsabilidades deve ser atualizada pelo grupo à medida que o desenvolvimento avança.
 
-Os próximos testes deverão incluir:
+## 12. Estado atual e próximos passos
 
-- Criação de utilizadores com dados válidos.
-- Tentativas de criação com dados inválidos.
-- Tentativas de criação com email ou username duplicado.
-- Consulta de utilizadores existentes e inexistentes.
-- Atualização de utilizadores.
-- Eliminação de utilizadores.
-- Identificadores inválidos.
-- Testes de autenticação.
-- Testes de autorização.
-- Tentativas de acesso a recursos sem permissões.
-- Testes de integração entre os diferentes componentes.
+Na versão documentada neste README estão implementados:
 
-## 9. Utilização de Inteligência Artificial
+- Backend com Node.js e Express.
+- Persistência PostgreSQL através do Prisma ORM.
+- Modelos `User` e `Project`, com migrações.
+- Registo e login com password hash e JWT.
+- Autorização por papéis `USER` e `ADMIN` e controlo de propriedade dos projetos.
+- Operações CRUD de utilizadores e projetos, sujeitas às permissões definidas.
+- Interface React para registo, login e gestão de projetos.
+- Configuração por variáveis de ambiente e ficheiros `.env.example`.
 
-A utilização tem como finalidade esclarecer conceitos relacionados com Node.js, Express, APIs REST, PostgreSQL, Prisma ORM, arquitetura backend e desenvolvimento do README.md.
-
-A ferramenta é também utilizada como apoio à análise de erros, compreensão do código, preparação da documentação e consolidação dos conhecimentos técnicos.
-
-## 10. Conclusão
-
-O projeto tem como objetivo desenvolver uma plataforma de gestão de projetos e tarefas, recorrendo a uma arquitetura cliente-servidor e a uma API REST.
-
-Até ao momento, foi criada a estrutura inicial do backend com Node.js e Express, configurada a ligação a uma base de dados PostgreSQL através do Prisma ORM e implementado o CRUD de utilizadores e de projetos, com uma interface em React.
-
-Foi também organizada a aplicação segundo uma separação de responsabilidades entre Routes, Controllers e Services.
-
-As próximas etapas passam pela gestão de equipas e tarefas, autenticação e autorização, comunicação alternativa e assíncrona, cliente independente e testes automáticos.
-
-O desenvolvimento progressivo da aplicação permitirá consolidar conhecimentos sobre arquitetura backend, bases de dados relacionais, APIs, persistência de dados e boas práticas de desenvolvimento de software.
+As próximas etapas prioritárias são implementar os recursos de equipas e tarefas, a comunicação alternativa e assíncrona exigida, o programa cliente independente, os testes automatizados e a documentação técnica completa para instalação e utilização por terceiros.
