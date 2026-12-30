@@ -140,6 +140,9 @@ else
             const noAuth = await api(baseUrl, "GET", "/teams");
             assert.equal(noAuth.status, 401, "rotas protegidas devem exigir autenticação");
 
+            const usersNoAuth = await api(baseUrl, "GET", "/users");
+            assert.equal(usersNoAuth.status, 401, "listagem de utilizadores deve exigir autenticação");
+
             // Registo e autenticação do proprietário.
             const ownerRegistration = await api(baseUrl, "POST", "/users", null, ownerData);
             assert.equal(ownerRegistration.status, 201);
@@ -151,6 +154,13 @@ else
 
             assert.equal(ownerLogin.status, 200);
             const ownerToken = ownerLogin.body.token;
+
+            // Utilizador com papel USER pode consultar o próprio perfil, mas não listar todos os utilizadores.
+            const selfProfile = await api(baseUrl, "GET", `/users/${ownerRegistration.body.id}`, ownerToken);
+            assert.equal(selfProfile.status, 200);
+
+            const listUsersAsRegularUser = await api(baseUrl, "GET", "/users", ownerToken);
+            assert.equal(listUsersAsRegularUser.status, 403, "apenas ADMIN pode listar todos os utilizadores");
 
             // Criação da equipa.
             const teamResponse = await api(
@@ -275,6 +285,23 @@ else
                 404,
                 "utilizadores externos não devem consultar tarefas de projetos alheios"
             );
+
+            // Utilizador autenticado não pode consultar nem eliminar o perfil de outro utilizador.
+            const outsiderReadOtherUser = await api(
+                baseUrl,
+                "GET",
+                `/users/${ownerRegistration.body.id}`,
+                outsiderLogin.body.token
+            );
+            assert.equal(outsiderReadOtherUser.status, 403);
+
+            const outsiderDeleteOtherUser = await api(
+                baseUrl,
+                "DELETE",
+                `/users/${ownerRegistration.body.id}`,
+                outsiderLogin.body.token
+            );
+            assert.equal(outsiderDeleteOtherUser.status, 403);
 
             // Executa o cliente CLI real sem bloquear o servidor HTTP.
             const cliPath = path.resolve(__dirname, "../../client/index.js");

@@ -1,4 +1,5 @@
 const authService = require("../services/authService");
+const { parseId } = require("../utils/validation");
 
 // Só deixa passar pedidos com um token válido.
 async function requireAuth(req, res, next)
@@ -35,7 +36,14 @@ function requireAdmin(req, res, next)
 // Só deixa passar o próprio utilizador ou um administrador.
 function requireSelfOrAdmin(req, res, next)
 {
-    if (req.user.role !== "ADMIN" && req.user.id !== Number(req.params.id))
+    const targetId = parseId(req.params.id);
+
+    if (!targetId)
+    {
+        return res.status(400).json({ error: "O id tem de ser um número inteiro maior que 0." });
+    }
+
+    if (req.user.role !== "ADMIN" && req.user.id !== targetId)
     {
         return res.status(403).json({ error: "Sem permissão para esta operação." });
     }

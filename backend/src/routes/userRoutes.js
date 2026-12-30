@@ -10,10 +10,18 @@ const
     deleteUserController
 } = require("../controllers/userController");
 
+const
+{
+    requireAuth,
+    requireAdmin,
+    requireSelfOrAdmin
+} = require("../middleware/auth");
+
+// O registo é público; as restantes operações exigem autenticação e autorização.
 router.post("/", createUserController);
-router.get("/", getUsersController);
-router.get("/:id", getUserByIdController);
-router.put("/:id", updateUserController);
-router.delete("/:id", deleteUserController);
+router.get("/", requireAuth, requireAdmin, getUsersController);
+router.get("/:id", requireAuth, requireSelfOrAdmin, getUserByIdController);
+router.put("/:id", requireAuth, requireSelfOrAdmin, updateUserController);
+router.delete("/:id", requireAuth, requireSelfOrAdmin, deleteUserController);
 
 module.exports = router;
