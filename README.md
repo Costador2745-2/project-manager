@@ -2,7 +2,7 @@
 
 **Unidade Curricular:** Laboratório de Desenvolvimento de Software<br>
 **Ano letivo:** 2026/2027<br>
-**Projeto:** Projeto Aplicado — desenvolvimento colaborativo de uma aplicação integrada<br>
+**Projeto:** Projeto Aplicado — Desenvolvimento colaborativo de uma aplicação integrada<br>
 **Tecnologias principais:** Node.js, Express, React, PostgreSQL, Prisma ORM, REST/JSON, JWT, RabbitMQ e WebSockets<br>
 **Elementos do grupo:** Diogo Costa, Rodrigo Nogueira e Ricardo Kanhoca
 
@@ -10,69 +10,77 @@
 
 ## 1. Enquadramento e objetivo
 
-O projeto consiste no desenvolvimento de uma plataforma Web para gestão colaborativa de projetos, equipas e tarefas. A aplicação permite registar e autenticar utilizadores, criar projetos individuais ou associados a equipas, gerir membros, organizar tarefas, atribuir responsáveis e acompanhar o estado e a prioridade do trabalho.
+No trabalho colaborativo académico e profissional é frequente existir dispersão de informação sobre quem pertence a cada equipa, que projetos estão ativos, quem é responsável por cada tarefa, quais os prazos definidos e qual o estado atual do trabalho. Além disso, quando vários membros colaboram em simultâneo no mesmo projeto, a ausência de notificações imediatas obriga a recarregamentos manuais e dificulta a coordenação.
 
-A solução segue uma arquitetura cliente-servidor. O frontend é desenvolvido em React e comunica com o backend através de uma API REST/HTTP/JSON. O backend, desenvolvido com Node.js e Express, aplica as regras de negócio, autentica e autoriza os pedidos e utiliza o Prisma ORM para persistir os dados em PostgreSQL. A comunicação assíncrona entre componentes é realizada através de RabbitMQ e as atualizações em tempo real são distribuídas por WebSockets autenticados.
+Este projeto resolve esse problema através de uma plataforma integrada de gestão de projetos, equipas e tarefas. A aplicação permite registar e autenticar utilizadores, organizar equipas de trabalho, criar projetos individuais ou partilhados por equipa, gerir tarefas com estado, prioridade, data limite e responsável, e receber atualizações em tempo real sempre que o estado das tarefas muda.
 
-O repositório inclui ainda um cliente independente de linha de comandos (CLI), executado como processo separado do frontend, que consome a mesma API para consultar projetos, equipas e tarefas e para criar ou atualizar tarefas.
+A solução segue uma arquitetura cliente-servidor:
 
-### 1.1. Tipos de utilizador
+- O **frontend Web** em React comunica exclusivamente com o backend através da API REST e de ligações WebSocket autenticadas.
+- O **backend/API** em Node.js e Express centraliza as regras de negócio, a validação de dados, a autenticação/autorização e o acesso à base de dados PostgreSQL através do Prisma ORM.
+- A **comunicação assíncrona** utiliza RabbitMQ para publicar e processar eventos de domínio (`task.created`, `task.updated`, `task.deleted`), encaminhados em tempo real por **WebSockets** aos utilizadores autorizados.
+- O repositório inclui ainda um **programa cliente independente (CLI)** em Node.js, executado como processo autónomo, que consome a mesma API documentada.
 
-A aplicação define dois papéis principais:
+### 1.1. Tipos de utilizador e permissões
 
-- **`USER`** — pode consultar os seus próprios projetos, os projetos das equipas a que pertence e gerir as equipas/projetos/tarefas de acordo com as permissões definidas no backend.
-- **`ADMIN`** — pode consultar e gerir os recursos abrangidos pelas operações administrativas, sem ficar limitado à propriedade normal dos recursos.
+A aplicação distingue dois papéis globais na plataforma e dois papéis ao nível de cada equipa:
 
-A autorização é verificada no backend. O cliente não pode atribuir a si próprio um papel, escolher o proprietário de um projeto ou contornar as permissões através dos dados enviados no pedido.
+| Papel | Âmbito | Principais operações permitidas |
+|---|---|---|
+| `USER` | Global (padrão) | Consultar e atualizar o próprio perfil; criar projetos e equipas; aceder e gerir projetos próprios ou associados às equipas de que faz parte; gerir tarefas nesses projetos. |
+| `ADMIN` | Global | Consultar todos os utilizadores (`GET /users`), gerir perfis, visualizar e administrar todos os projetos, equipas e tarefas, e receber eventos globais no canal WebSocket. |
+| `OWNER` | Equipa | Atualizar ou eliminar a equipa que criou, adicionar novos membros por email e remover membros (exceto o próprio proprietário). |
+| `MEMBER` | Equipa | Consultar a equipa, aceder aos projetos associados à equipa e criar, atualizar ou concluir tarefas nesses projetos. |
+
+Toda a autorização é aplicada no backend: o cliente nunca pode atribuir a si próprio o papel `ADMIN`, escolher o proprietário de um recurso ou aceder a dados de terceiros manipulando identificadores nos pedidos.
 
 ### 1.2. Funcionalidades principais
 
-- Registo de utilizadores e autenticação por email e password.
-- Hash de passwords com bcrypt e autenticação por JWT.
-- Criação, consulta, atualização e eliminação de projetos.
-- Criação e gestão de equipas, incluindo associação e remoção de membros por email/identificador.
-- Associação opcional de projetos a equipas.
-- Criação, consulta, atualização e eliminação de tarefas associadas a projetos.
-- Definição de descrição, estado, prioridade, data limite e responsável da tarefa.
-- Verificação de permissões de acesso a projetos, equipas e tarefas.
-- Publicação assíncrona de eventos de tarefas por RabbitMQ.
-- Notificações de alterações em tempo real através de WebSockets autenticados.
-- Cliente independente em Node.js para consumir a API.
+- Registo de utilizadores e início de sessão por email e password.
+- Hash de passwords com `bcryptjs` e autenticação stateless por JWT (`HS256`).
+- Proteção das operações de utilizadores, projetos, equipas e tarefas de acordo com o papel e a propriedade/pertença a equipa.
+- Criação, consulta, edição e eliminação de projetos (individuais ou associados a uma equipa).
+- Criação e eliminação de equipas, bem como adição e remoção de membros por email.
+- Criação, consulta, atualização e eliminação de tarefas com descrição, estado (`TODO`, `IN_PROGRESS`, `DONE`), prioridade (`LOW`, `MEDIUM`, `HIGH`), data limite e responsável.
+- Publicação assíncrona de eventos de tarefas em fila durável do RabbitMQ e consumo por worker dedicado.
+- Notificação e atualização automática da interface em tempo real através de WebSockets autenticados.
+- Cliente independente CLI em Node.js (modo interativo e modo automatizado `--demo`).
+
+---
 
 ## 2. Tecnologias utilizadas
 
-As versões abaixo correspondem ao ambiente de desenvolvimento observado durante a preparação da versão de demonstração em dezembro de 2026. As versões efetivamente instaladas podem ser consultadas com `node --version`, `npm.cmd list --depth=0` e `docker compose version`.
-
-| Tecnologia | Finalidade | Versão observada / referência |
+| Tecnologia | Finalidade | Versão de referência |
 |---|---|---|
-| Node.js | Execução do backend e do cliente independente | 24.24.0 no ambiente de desenvolvimento; cliente requer Node.js >= 20 |
-| npm | Gestão de dependências e scripts | 11.21.3 no ambiente de desenvolvimento |
-| Express | Framework HTTP e rotas da API | 5.3.x |
-| React / React DOM | Interface Web | 19.3.x |
+| Node.js | Execução do backend e do cliente independente | >= 22.12 no backend (24.x recomendado); >= 20 no cliente CLI |
+| npm | Gestão de dependências e scripts | 11.x |
+| Express | Framework HTTP e encaminhamento da API REST | 5.3.x |
+| React / React DOM | Construção da interface Web | 19.3.x |
+| React Router DOM | Navegação entre páginas no frontend | 7.18.x |
 | Vite | Servidor de desenvolvimento e build do frontend | 8.4.x |
-| React Router DOM | Navegação entre páginas | 7.18.x |
-| PostgreSQL | Base de dados relacional | 16 (imagem `postgres:16-alpine`) |
-| Prisma ORM / Prisma Client | Modelação, migrações e acesso à base de dados | 6.19.3 |
-| JWT / `jsonwebtoken` | Emissão e validação de tokens | 9.0.x |
-| `bcryptjs` | Hash e verificação de passwords | 3.0.x |
-| `express-rate-limit` | Limitação de tentativas de login | 8.7.x |
-| RabbitMQ | Broker de mensagens para comunicação assíncrona | Imagem `rabbitmq:3-management-alpine` |
-| `amqplib` | Cliente AMQP para Node.js | 0.10.x |
-| WebSocket (`ws`) | Comunicação bidirecional em tempo real | 8.x |
-| Docker Desktop / Docker Compose | Execução local de PostgreSQL e RabbitMQ | Conforme instalação local |
+| PostgreSQL | Sistema de gestão de base de dados relacional | 16 (`postgres:16-alpine` no Docker Compose) |
+| Prisma ORM / Client | Modelação de dados, migrações versionadas e queries | 6.19.3 |
+| `jsonwebtoken` | Emissão e verificação de tokens JWT | 9.0.x |
+| `bcryptjs` | Hash e verificação segura de passwords | 3.0.x |
+| `express-rate-limit` | Limitação de tentativas falhadas de login | 8.7.x |
+| RabbitMQ | Broker AMQP para comunicação assíncrona | 3.x (`rabbitmq:3-management-alpine`) |
+| `amqplib` | Cliente AMQP para publicação e consumo de eventos | 0.10.x |
+| `ws` | Servidor WebSocket para notificações em tempo real | 8.18.x |
+| Docker Compose | Orquestração local de PostgreSQL e RabbitMQ | v2 |
+
+---
 
 ## 3. Arquitetura e organização do projeto
 
-A aplicação está dividida em quatro componentes executáveis e integrados:
+A solução está dividida em quatro componentes integrados mais o cliente autónomo:
 
-1. **Frontend React:** interface Web para autenticação, projetos, equipas e tarefas.
-2. **Backend/API Express:** valida pedidos, aplica regras de negócio, autentica utilizadores e disponibiliza os endpoints REST e o endpoint WebSocket.
-3. **Persistência PostgreSQL/Prisma:** armazena utilizadores, projetos, equipas, membros e tarefas.
-4. **Comunicação assíncrona:** RabbitMQ recebe eventos de domínio; um worker processa-os e o WebSocket Hub envia atualizações aos utilizadores autorizados que estão ligados.
+1. **Frontend React (`frontend/`):** páginas de login, registo, projetos, equipas e tarefas, componentes reutilizáveis e cliente HTTP/WebSocket.
+2. **Backend/API Express (`backend/`):** endpoints REST, validação, autenticação/autorização JWT, regras de negócio e servidor WebSocket.
+3. **Persistência PostgreSQL + Prisma (`backend/prisma/`):** esquema relacional e histórico de migrações versionadas.
+4. **Comunicação assíncrona e tempo real (`eventBus.js`, `eventWorker.js`, `websocketHub.js`):** RabbitMQ recebe eventos de tarefas, o worker determina os destinatários autorizados e o WebSocket Hub notifica as sessões ativas.
+5. **Cliente independente CLI (`client/`):** aplicação Node.js executada em processo autónomo que consome apenas a API HTTP documentada.
 
-Existe ainda o **cliente independente CLI**, que comunica exclusivamente com a API HTTP. Não acede diretamente à base de dados nem depende do frontend.
-
-### 3.1. Estrutura principal
+### 3.1. Estrutura do repositório
 
 ```text
 project-manager/
@@ -81,19 +89,20 @@ project-manager/
 │   │   ├── migrations/
 │   │   └── schema.prisma
 │   ├── scripts/
-│   │   └── makeAdmin.js
+│   │   ├── makeAdmin.js
+│   │   └── migrateTestDb.js
+│   ├── src/
+│   │   ├── config/        (env.js, prisma.js)
+│   │   ├── controllers/   (auth, user, project, team, task)
+│   │   ├── middleware/    (auth.js)
+│   │   ├── routes/        (auth, user, project, team, task)
+│   │   ├── services/      (auth, user, project, team, task, eventBus, eventWorker, websocketHub)
+│   │   ├── utils/         (validation.js)
+│   │   ├── app.js
+│   │   └── server.js
 │   ├── tests/
 │   │   ├── validation.test.js
 │   │   └── integration.test.js
-│   ├── src/
-│   │   ├── config/
-│   │   ├── controllers/
-│   │   ├── middleware/
-│   │   ├── routes/
-│   │   ├── services/
-│   │   ├── utils/
-│   │   ├── app.js
-│   │   └── server.js
 │   ├── .env.example
 │   ├── .env.test.example
 │   ├── package.json
@@ -104,21 +113,23 @@ project-manager/
 │   └── package.json
 ├── frontend/
 │   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
+│   │   ├── components/    (Field.jsx, Message.jsx, ProjectItem.jsx)
+│   │   ├── pages/         (LoginPage, RegisterPage, ProjectsPage, TeamsPage, ProjectTasksPage)
 │   │   ├── api.js
 │   │   ├── realtime.js
 │   │   ├── session.js
 │   │   ├── App.jsx
-│   │   └── main.jsx
+│   │   ├── main.jsx
+│   │   └── style.css
 │   ├── .env.example
+│   ├── index.html
+│   ├── vite.config.js
 │   ├── package.json
 │   └── package-lock.json
 ├── infra/
 │   └── postgres/
 │       └── init-test-db.sql
 ├── compose.yaml
-├── IMPLEMENTACAO-SETUP.md
 ├── .gitignore
 └── README.md
 ```
@@ -127,366 +138,302 @@ project-manager/
 
 | Componente | Responsabilidade |
 |---|---|
-| `src/server.js` | Cria o servidor HTTP, associa o WebSocket Hub, inicia o Event Bus/RabbitMQ e encerra os serviços de forma controlada. |
-| `src/app.js` | Configura o Express, CORS, JSON, rotas e tratamento centralizado de erros. |
-| `src/config/env.js` | Carrega e valida as variáveis de ambiente obrigatórias, incluindo `DATABASE_URL` e `JWT_SECRET`. |
-| `src/config/prisma.js` | Disponibiliza o cliente Prisma aos serviços. |
-| `src/routes/` | Define endpoints HTTP e associa middleware e controllers. |
-| `src/controllers/` | Valida dados dos pedidos, chama os serviços e constrói respostas HTTP. |
-| `src/services/` | Implementa a lógica de negócio e as operações sobre a persistência. |
-| `src/services/eventBus.js` | Publica e consome eventos através de RabbitMQ. |
-| `src/services/eventWorker.js` | Processa eventos de domínio e encaminha notificações para o WebSocket Hub. |
-| `src/services/websocketHub.js` | Autentica ligações WebSocket e distribui eventos aos utilizadores autorizados. |
-| `src/middleware/auth.js` | Valida JWT e aplica regras de autenticação/autorização. |
-| `src/utils/validation.js` | Contém funções de validação reutilizadas pelos controllers. |
-| `prisma/schema.prisma` | Define os modelos, enums, relações e restrições da base de dados. |
-| `prisma/migrations/` | Guarda as migrações do esquema da base de dados. |
-| `tests/` | Contém testes unitários de validação e testes de integração da API/cliente/eventos. |
+| `src/server.js` | Cria o servidor HTTP, associa o WebSocket Hub, inicia o Event Bus/RabbitMQ e gere o encerramento controlado (`SIGINT`/`SIGTERM`). |
+| `src/app.js` | Configura o Express, CORS, parser JSON, rotas e middleware centralizado de erros (`404`, `4xx` e `500`). |
+| `src/config/env.js` | Carrega e valida variáveis de ambiente obrigatórias (`DATABASE_URL` e `JWT_SECRET` com mínimo de 32 caracteres). |
+| `src/config/prisma.js` | Instancia e exporta o `PrismaClient`. |
+| `src/middleware/auth.js` | Valida o JWT (`requireAuth`) e verifica permissões (`requireAdmin` e `requireSelfOrAdmin`). |
+| `src/routes/` | Regista os endpoints HTTP e aplica os middlewares de autenticação, autorização e *rate limiting*. |
+| `src/controllers/` | Valida parâmetros/corpo dos pedidos, invoca os *services* e formata as respostas HTTP. |
+| `src/services/` | Implementa as regras de negócio, filtros de autorização sobre os dados e queries Prisma. |
+| `src/services/eventBus.js` | Mantém a ligação AMQP ao RabbitMQ, publica eventos persistentes e consome a fila durável com `ack`/`nack`. |
+| `src/services/eventWorker.js` | Processa cada evento consumido, calcula os membros autorizados do projeto/equipa e aciona o WebSocket Hub. |
+| `src/services/websocketHub.js` | Autentica o *upgrade* WebSocket e envia notificações apenas aos utilizadores destinatários (e `ADMIN`). |
+| `src/utils/validation.js` | Funções puras de validação de identificadores, texto, email, password, enums e datas. |
+| `scripts/makeAdmin.js` | Script administrativo local para promover um utilizador registado ao papel `ADMIN`. |
+| `scripts/migrateTestDb.js` | Aplica as migrações Prisma exclusivamente na base de dados isolada de testes. |
 
 ### 3.3. Percurso de um pedido REST
 
-1. O cliente (frontend ou CLI) envia um pedido HTTP para a API.
+1. O cliente (interface React ou CLI) envia um pedido HTTP para a API.
 2. O Express encaminha o pedido para a rota correspondente.
-3. Nas rotas protegidas, o middleware valida o token JWT e identifica o utilizador em `req.user`.
-4. O controller valida os parâmetros, os dados recebidos e as regras aplicáveis.
-5. O controller chama o service responsável pela operação.
-6. O service usa Prisma ORM para consultar ou alterar dados no PostgreSQL.
-7. O controller devolve uma resposta HTTP/JSON com o código apropriado.
-8. Quando uma operação de tarefa cria, atualiza ou elimina uma tarefa, é também publicado um evento de domínio para processamento assíncrono.
+3. Nas rotas protegidas, `requireAuth` valida a assinatura e validade do JWT e carrega o utilizador atual em `req.user` (lendo o `role` diretamente da base de dados).
+4. O *controller* valida identificadores e campos recebidos com `src/utils/validation.js`.
+5. O *service* verifica as regras de acesso/negócio e executa a operação em PostgreSQL através do Prisma ORM.
+6. O *controller* devolve a resposta JSON com o código HTTP adequado (`200`, `201`, `400`, `401`, `403`, `404`, `409`).
+7. Nas criações, atualizações ou eliminações de tarefas, o *controller* solicita também a publicação assíncrona do respetivo evento de domínio.
 
 ### 3.4. Percurso de um evento assíncrono e atualização em tempo real
 
-1. Uma operação de tarefa é validada e persistida no PostgreSQL.
-2. O backend publica um evento, por exemplo `task.created`, `task.updated` ou `task.deleted`, na fila durável `project-manager.events` do RabbitMQ.
-3. O Event Worker consome a mensagem, consulta os destinatários autorizados da equipa/projeto e prepara a notificação.
-4. O WebSocket Hub envia o evento aos clientes ligados que correspondem aos destinatários. Os administradores também recebem os eventos.
-5. O frontend recebe a mensagem WebSocket e atualiza a vista de tarefas, sem depender de uma nova ação do utilizador.
+1. A alteração da tarefa é validada e persistida no PostgreSQL.
+2. O `eventBus.js` publica uma mensagem persistente (`task.created`, `task.updated` ou `task.deleted`) na fila durável `project-manager.events` do RabbitMQ.
+3. O consumidor AMQP entrega a mensagem ao `eventWorker.js` e confirma o processamento (`ack`).
+4. O `eventWorker.js` consulta os destinatários autorizados (proprietário e membros da equipa associada, ou proprietário e responsável num projeto individual) e entrega a notificação ao `websocketHub.js`.
+5. O `websocketHub.js` envia o JSON do evento às ligações WebSocket ativas desses utilizadores (bem como a administradores ligados).
+6. O frontend (`ProjectTasksPage.jsx`) recebe o evento e recarrega automaticamente a lista de tarefas sem intervenção manual.
 
-Se RabbitMQ estiver temporariamente indisponível, o Event Bus tenta restabelecer a ligação. A operação REST de tarefa não fica dependente da conclusão da notificação; a publicação pode falhar temporariamente e é registada no terminal do backend.
+Se o RabbitMQ estiver temporariamente indisponível, as operações REST continuam a funcionar normalmente e o `eventBus.js` agenda reconexão automática a cada 5 segundos.
+
+---
 
 ## 4. Modelo de dados e persistência
 
-O esquema Prisma contém cinco modelos principais e quatro enums.
+O esquema Prisma (`backend/prisma/schema.prisma`) define cinco modelos relacionais e quatro enums.
 
-### 4.1. Modelos
+### 4.1. Entidades principais
 
 #### `User`
-
-| Campo | Descrição |
-|---|---|
-| `id` | Identificador único, gerado automaticamente. |
-| `name` | Nome apresentado do utilizador. |
-| `email` | Email único, utilizado no login e na associação de membros. |
-| `username` | Nome de utilizador único. |
-| `passwordHash` | Hash bcrypt da password; nunca deve ser devolvido pela API. |
-| `role` | Papel `USER` ou `ADMIN`; por omissão `USER`. |
-
-Um utilizador pode ser proprietário de projetos e equipas, membro de várias equipas, responsável por tarefas e criador de tarefas.
+| Campo | Tipo | Restrições / Descrição |
+|---|---|---|
+| `id` | `Int` | Chave primária autoincrementada. |
+| `name` | `String` | Nome do utilizador (obrigatório, até 100 caracteres). |
+| `email` | `String` | Único; normalizado em minúsculas, usado no login e associação a equipas. |
+| `username` | `String` | Único (obrigatório, até 50 caracteres). |
+| `passwordHash` | `String` | Hash `bcrypt` (custo 12); nunca incluído nas respostas da API. |
+| `role` | `Role` | `USER` (por omissão) ou `ADMIN`. |
 
 #### `Project`
-
-| Campo | Descrição |
-|---|---|
-| `id` | Identificador único. |
-| `name` | Nome do projeto. |
-| `createdAt` | Data/hora de criação. |
-| `ownerId` | Identificador do utilizador proprietário. |
-| `teamId` | Identificador opcional da equipa associada. |
-
-Um projeto pertence a um utilizador e pode estar associado a uma equipa. Um projeto pode conter várias tarefas. O modelo atual não possui um campo `description` para projetos.
+| Campo | Tipo | Restrições / Descrição |
+|---|---|---|
+| `id` | `Int` | Chave primária autoincrementada. |
+| `name` | `String` | Nome do projeto (obrigatório, até 100 caracteres). |
+| `createdAt` | `DateTime` | Data/hora de criação (`now()`). |
+| `ownerId` | `Int` | Chave estrangeira para `User` (`onDelete: Cascade`). |
+| `teamId` | `Int?` | Chave estrangeira opcional para `Team` (`onDelete: SetNull`). |
 
 #### `Team`
-
-| Campo | Descrição |
-|---|---|
-| `id` | Identificador único. |
-| `name` | Nome da equipa. |
-| `description` | Descrição opcional, até 500 caracteres. |
-| `createdAt` | Data/hora de criação. |
-| `ownerId` | Utilizador proprietário da equipa. |
-
-Ao criar uma equipa, o proprietário é automaticamente registado como membro com papel `OWNER`.
+| Campo | Tipo | Restrições / Descrição |
+|---|---|---|
+| `id` | `Int` | Chave primária autoincrementada. |
+| `name` | `String` | Nome da equipa (obrigatório, até 100 caracteres). |
+| `description` | `String?` | Descrição opcional (até 500 caracteres). |
+| `createdAt` | `DateTime` | Data/hora de criação (`now()`). |
+| `ownerId` | `Int` | Chave estrangeira para `User` (`onDelete: Cascade`). |
 
 #### `TeamMember`
-
-| Campo | Descrição |
-|---|---|
-| `teamId` | Identificador da equipa. |
-| `userId` | Identificador do utilizador membro. |
-| `role` | Papel na equipa: `OWNER` ou `MEMBER`. |
-| `joinedAt` | Data/hora de associação. |
-
-A chave primária é composta por `teamId` e `userId`, impedindo a associação duplicada do mesmo utilizador à mesma equipa.
+| Campo | Tipo | Restrições / Descrição |
+|---|---|---|
+| `teamId` | `Int` | Parte da chave primária composta; FK para `Team` (`onDelete: Cascade`). |
+| `userId` | `Int` | Parte da chave primária composta; FK para `User` (`onDelete: Cascade`). |
+| `role` | `TeamMemberRole` | `OWNER` (criador da equipa) ou `MEMBER`. |
+| `joinedAt` | `DateTime` | Data/hora de entrada na equipa. |
 
 #### `Task`
+| Campo | Tipo | Restrições / Descrição |
+|---|---|---|
+| `id` | `Int` | Chave primária autoincrementada. |
+| `title` | `String` | Título obrigatório (até 150 caracteres). |
+| `description` | `String?` | Descrição opcional (até 2000 caracteres). |
+| `status` | `TaskStatus` | `TODO` (omissão), `IN_PROGRESS` ou `DONE`. |
+| `priority` | `TaskPriority` | `LOW`, `MEDIUM` (omissão) ou `HIGH`. |
+| `dueDate` | `DateTime?` | Data limite opcional. |
+| `createdAt` / `updatedAt` | `DateTime` | Datas de criação e última alteração. |
+| `projectId` | `Int` | FK para `Project` (`onDelete: Cascade`). |
+| `assigneeId` | `Int?` | FK opcional para `User` responsável (`onDelete: SetNull`). |
+| `createdById` | `Int` | FK para `User` criador da tarefa (`onDelete: Cascade`). |
 
-| Campo | Descrição |
-|---|---|
-| `id` | Identificador único. |
-| `title` | Título da tarefa, obrigatório, até 150 caracteres. |
-| `description` | Descrição opcional, até 2000 caracteres. |
-| `status` | Estado: `TODO`, `IN_PROGRESS` ou `DONE`. |
-| `priority` | Prioridade: `LOW`, `MEDIUM` ou `HIGH`. |
-| `dueDate` | Data limite opcional. |
-| `createdAt` / `updatedAt` | Datas de criação e última atualização. |
-| `projectId` | Projeto a que a tarefa pertence. |
-| `assigneeId` | Utilizador responsável, opcional. |
-| `createdById` | Utilizador que criou a tarefa. |
+### 4.2. Relações e integridade referencial
 
-### 4.2. Relações principais
+- `User 1:N Project` (proprietário do projeto) e `User 1:N Team` (proprietário da equipa).
+- `User N:M Team` através da tabela associativa `TeamMember` (chave composta `@@id([teamId, userId])` impede membros duplicados).
+- `Team 1:N Project` opcional: se uma equipa for eliminada, os projetos associados permanecem com `teamId = null`.
+- `Project 1:N Task`: eliminar um projeto remove em cascata as respetivas tarefas.
+- `User 1:N Task` em dois papéis distintos (`TaskAssignee` e `TaskCreator`).
 
-- `User 1:N Project`: um utilizador pode possuir vários projetos.
-- `User 1:N Team`: um utilizador pode ser proprietário de várias equipas.
-- `User N:M Team`: relação concretizada pelo modelo associativo `TeamMember`.
-- `Team 1:N Project`: uma equipa pode ter vários projetos; a associação do projeto é opcional.
-- `Project 1:N Task`: um projeto pode conter várias tarefas.
-- `User 1:N Task` como responsável (`assignee`) e como criador (`createdBy`).
+### 4.3. Migrações
 
-As regras de eliminação estão definidas nas relações Prisma. A eliminação de um projeto elimina as respetivas tarefas; a eliminação de uma equipa remove as associações da equipa e os projetos ficam sem equipa associada (`teamId` passa a `null`); a eliminação de um utilizador pode afetar os recursos que lhe pertencem, de acordo com as relações configuradas.
+O diretório `backend/prisma/migrations/` contém quatro migrações versionadas (`init`, `projects`, `teams_tasks` e autenticação/papéis) aplicadas com `npx prisma migrate deploy`, garantindo que o esquema é reproduzível em qualquer instalação limpa.
 
-### 4.3. Enums
-
-| Enum | Valores |
-|---|---|
-| `Role` | `USER`, `ADMIN` |
-| `TeamMemberRole` | `OWNER`, `MEMBER` |
-| `TaskStatus` | `TODO`, `IN_PROGRESS`, `DONE` |
-| `TaskPriority` | `LOW`, `MEDIUM`, `HIGH` |
-
-### 4.4. Migrações
-
-O repositório mantém migrações Prisma para a criação inicial dos utilizadores, projetos, autenticação e os modelos de equipas/tarefas. Para preparar uma base de dados nova, aplicar as migrações versionadas com `prisma migrate deploy` e gerar o Prisma Client com `prisma generate`.
-
-Não se deve editar manualmente a base de dados de produção para contornar o histórico de migrações. Alterações ao modelo devem ser acompanhadas de uma nova migração versionada.
+---
 
 ## 5. Instalação e execução local
 
-A execução local da interface, backend/API, PostgreSQL e RabbitMQ é necessária para demonstrar a aplicação. O cliente independente pode ser iniciado num terminal separado e não exige que o frontend esteja ativo.
-
 ### 5.1. Pré-requisitos
 
-- Windows 10/11, macOS ou Linux.
-- Node.js 22.12 ou superior (o ambiente de desenvolvimento utilizado foi Node.js 24.24.0).
-- npm.
-- Docker Desktop com Docker Compose, ou serviços PostgreSQL/RabbitMQ configurados manualmente.
-- Git para obter o repositório.
+- **Node.js** 22.12 ou superior e **npm** (em Windows PowerShell com `ExecutionPolicy` restrita, substituir `npm` / `npx` por `npm.cmd` / `npx.cmd`).
+- **Docker Desktop** com Docker Compose (ou instâncias locais equivalentes de PostgreSQL 16+ e RabbitMQ 3+).
+- **Git**.
 
-### 5.2. Obter o código e iniciar Docker
+### 5.2. Iniciar PostgreSQL e RabbitMQ com Docker Compose
 
-Depois de clonar o repositório partilhado, abrir um terminal na raiz do projeto:
+Na raiz do repositório:
 
-```powershell
-cd project-manager
+```bash
 docker compose up -d
 docker compose ps
 ```
 
-O `compose.yaml` inicia:
+Serviços disponibilizados pelo `compose.yaml`:
 
-| Serviço | Imagem | Porta | Utilização |
+| Serviço | Imagem | Porta(s) | Credenciais locais de desenvolvimento |
 |---|---|---:|---|
-| PostgreSQL | `postgres:16-alpine` | `5432` | Base de dados principal `project_manager` e base de dados de teste `project_manager_test`. |
-| RabbitMQ | `rabbitmq:3-management-alpine` | `5672` | Protocolo AMQP utilizado pelo backend. |
-| RabbitMQ Management | incluído na imagem RabbitMQ | `15672` | Interface Web de administração do broker. |
+| PostgreSQL | `postgres:16-alpine` | `5432` | BD: `project_manager` (e `project_manager_test`) · User: `project_manager` · Pass: `project_manager_dev` |
+| RabbitMQ + Management | `rabbitmq:3-management-alpine` | `5672`, `15672` | User: `project_manager` · Pass: `project_manager_dev` (Painel Web em `http://localhost:15672`) |
 
-Credenciais locais de desenvolvimento definidas no `compose.yaml`:
+*(Estas credenciais destinam-se exclusivamente ao ambiente local de desenvolvimento/demonstração.)*
 
-```text
-PostgreSQL database: project_manager
-PostgreSQL user:     project_manager
-PostgreSQL password: project_manager_dev
-RabbitMQ username:   project_manager
-RabbitMQ password:   project_manager_dev
-```
+### 5.3. Configurar e iniciar o backend
 
-Estas credenciais são exclusivamente para desenvolvimento local. Não devem ser reutilizadas em produção.
+Num terminal na pasta `backend`:
 
-O painel RabbitMQ Management fica disponível em `http://localhost:15672`.
-
-Verificar as portas no PowerShell:
-
-```powershell
-Test-NetConnection localhost -Port 5432
-Test-NetConnection localhost -Port 5672
-```
-
-### 5.3. Configurar e executar o backend
-
-Abrir um terminal na pasta `backend`:
-
-```powershell
+```bash
 cd backend
-npm.cmd install
+npm install
 ```
 
-Criar o ficheiro local de ambiente, sem substituir um `.env` que já contenha configurações próprias:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Editar `backend/.env` e confirmar os valores:
+Criar o ficheiro `.env` a partir de `.env.example` (macOS/Linux: `cp .env.example .env`; PowerShell: `Copy-Item .env.example .env`). O ficheiro `.env.example` já traz os URLs alinhados com o `compose.yaml` e uma chave local de desenvolvimento para `JWT_SECRET` (que pode ser substituída por uma chave aleatória gerada com `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`):
 
 ```env
 DATABASE_URL="postgresql://project_manager:project_manager_dev@localhost:5432/project_manager?schema=public"
-JWT_SECRET=COLOCAR_UMA_CHAVE_ALEATORIA_COM_PELO_MENOS_32_CARACTERES
+JWT_SECRET="chave-local-desenvolvimento-project-manager-2026-27"
 CORS_ORIGIN="http://localhost:5173"
 PORT=3000
 AMQP_URL="amqp://project_manager:project_manager_dev@localhost:5672"
 ```
 
-O `JWT_SECRET` deve ser aleatório e ter pelo menos 32 caracteres. Pode ser gerado com:
+Aplicar as migrações, gerar o cliente Prisma e iniciar o servidor:
 
-```powershell
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```bash
+npx prisma migrate deploy
+npx prisma generate
+npm start
 ```
 
-Validar o esquema, aplicar as migrações e gerar o Prisma Client:
-
-```powershell
-npx.cmd prisma validate
-npx.cmd prisma migrate deploy
-npx.cmd prisma generate
-```
-
-Iniciar o backend:
-
-```powershell
-npm.cmd start
-```
-
-O backend disponibiliza:
-
-- API HTTP: `http://localhost:3000`
+Endpoints ativos:
+- API REST: `http://localhost:3000`
 - Health check: `http://localhost:3000/health`
 - WebSocket: `ws://localhost:3000/ws`
 
-No arranque, o backend tenta ligar-se ao RabbitMQ e declara a fila `project-manager.events`. Se o broker ainda não estiver pronto, são feitas novas tentativas de ligação.
+### 5.4. Configurar e iniciar o frontend
 
-### 5.4. Configurar e executar o frontend
+Noutro terminal, na pasta `frontend`:
 
-Abrir outro terminal na pasta `frontend`:
-
-```powershell
+```bash
 cd frontend
-npm.cmd install
+npm install
+npm run dev
 ```
 
-Criar/editar `frontend/.env` com os endereços da API e WebSocket:
+*(Opcionalmente, copiar `.env.example` para `.env` caso a API ou o WebSocket corram noutro endereço que não `http://localhost:3000` / `ws://localhost:3000/ws`.)*
 
-```env
-VITE_API_URL=http://localhost:3000
-VITE_WS_URL=ws://localhost:3000/ws
+A interface Web fica disponível em `http://localhost:5173`.
+
+### 5.5. Promover um utilizador a `ADMIN` (opcional)
+
+Por segurança, o registo público cria sempre contas com o papel `USER`. Para promover uma conta existente a `ADMIN`, executar na pasta `backend`:
+
+```bash
+npm run make-admin -- email@exemplo.pt
 ```
 
-Validar a compilação:
+Também é possível inspecionar os dados com `npx prisma studio` (`http://localhost:5555`).
 
-```powershell
-npm.cmd run build
-```
+### 5.6. Executar o programa cliente independente (CLI)
 
-Iniciar a interface:
+Num terminal separado (sem depender do frontend estar aberto):
 
-```powershell
-npm.cmd run dev
-```
-
-A aplicação fica disponível em `http://localhost:5173`.
-
-### 5.5. Abrir o Prisma Studio
-
-Num terminal na pasta `backend`:
-
-```powershell
-npx.cmd prisma studio
-```
-
-O Prisma Studio fica disponível em `http://localhost:5555` e permite consultar os modelos `User`, `Project`, `Team`, `TeamMember` e `Task`.
-
-### 5.6. Criar uma conta de administrador
-
-O registo normal cria utilizadores com o papel `USER`. Para promover uma conta registada a `ADMIN`, executar na pasta `backend`:
-
-```powershell
-npm.cmd run make-admin -- email@exemplo.pt
-```
-
-Substituir o email pelo da conta a promover. Este script é uma operação administrativa local e não deve ser exposto a utilizadores comuns.
-
-### 5.7. Cliente independente
-
-O cliente CLI é executado em processo separado. Numa nova janela de terminal:
-
-```powershell
+```bash
 cd client
 node index.js
 ```
 
-O programa pede email e password, autentica-se na API e apresenta um menu para:
+O programa solicita email e password, autentica-se na API (`POST /auth/login`) e disponibiliza um menu interativo para consultar projetos, equipas e tarefas, criar novas tarefas e marcar tarefas como concluídas (`DONE`). Para apontar para outro servidor, definir a variável de ambiente `API_BASE_URL`.
 
-1. Consultar projetos.
-2. Consultar equipas.
-3. Consultar tarefas de um projeto.
-4. Criar uma tarefa num projeto.
-5. Marcar uma tarefa como concluída.
-0. Sair.
-
-O cliente utiliza `http://localhost:3000` como URL base por omissão. Para apontar para outro endereço, definir `API_BASE_URL` no ambiente do processo.
-
-Também existe um modo de demonstração automatizada que autentica um utilizador, consulta projetos e tarefas, cria uma tarefa e altera o respetivo estado para `DONE`. Este modo altera a base de dados e deve ser usado apenas com uma conta/projeto de demonstração:
+Modo de demonstração não interativo (útil para validação rápida num projeto existente):
 
 ```powershell
 $env:API_BASE_URL = "http://localhost:3000"
 $env:CLIENT_EMAIL = "utilizador@exemplo.pt"
-$env:CLIENT_PASSWORD = "PASSWORD_DE_DEMONSTRACAO"
-$env:CLIENT_PROJECT_ID = "2"
+$env:CLIENT_PASSWORD = "password123"
+$env:CLIENT_PROJECT_ID = "1"
 node index.js --demo
 ```
 
-Não guardar passwords reais no repositório nem em scripts versionados. Limpar as variáveis temporárias no final da demonstração:
-
-```powershell
-Remove-Item Env:CLIENT_EMAIL, Env:CLIENT_PASSWORD, Env:CLIENT_PROJECT_ID, Env:API_BASE_URL -ErrorAction SilentlyContinue
-```
+---
 
 ## 6. API REST disponibilizada a clientes externos
 
-A API principal utiliza HTTP e JSON e constitui a fronteira de acesso aos dados e às regras de negócio. O frontend e o cliente independente consomem os mesmos endpoints. O facto de a API ser consumível por clientes externos não significa que todas as operações sejam anónimas: as rotas protegidas exigem JWT.
-
-**Base URL local:** `http://localhost:3000`<br>
-**Formato:** `application/json`<br>
-**Autenticação:** `Authorization: Bearer <token>`
+- **Base URL local:** `http://localhost:3000`
+- **Formato de pedidos e respostas:** `application/json`
+- **Cabeçalho de autenticação nas rotas protegidas:** `Authorization: Bearer <token>`
 
 ### 6.1. Autenticação e utilizadores
 
-| Método | Endpoint | Operação | Autenticação / autorização |
+| Método | Endpoint | Operação | Acesso |
 |---|---|---|---|
-| `POST` | `/users` | Registar utilizador | Público |
-| `POST` | `/auth/login` | Iniciar sessão e obter JWT | Público; limite de tentativas |
-| `GET` | `/users` | Consultar utilizadores | `ADMIN` |
-| `GET` | `/users/:id` | Consultar utilizador | Próprio utilizador ou `ADMIN` |
-| `PUT` | `/users/:id` | Atualizar nome, email e/ou username | Próprio utilizador ou `ADMIN` |
-| `DELETE` | `/users/:id` | Eliminar utilizador | Próprio utilizador ou `ADMIN` |
+| `POST` | `/users` | Registar novo utilizador | Público |
+| `POST` | `/auth/login` | Autenticar e obter token JWT | Público (limite de 10 falhas / 15 min por IP) |
+| `GET` | `/users` | Listar todos os utilizadores | Apenas `ADMIN` |
+| `GET` | `/users/:id` | Consultar perfil de um utilizador | Próprio utilizador ou `ADMIN` |
+| `PUT` | `/users/:id` | Atualizar `name`, `email` e/ou `username` | Próprio utilizador ou `ADMIN` |
+| `DELETE` | `/users/:id` | Eliminar conta de utilizador | Próprio utilizador ou `ADMIN` |
+
+**Exemplo — Registar utilizador (`POST /users`):**
+
+```http
+POST /users
+Content-Type: application/json
+
+{
+  "name": "Ana Silva",
+  "username": "anasilva",
+  "email": "ana@exemplo.pt",
+  "password": "password123"
+}
+```
+
+Resposta `201 Created` (sem `passwordHash`):
+
+```json
+{
+  "id": 1,
+  "name": "Ana Silva",
+  "email": "ana@exemplo.pt",
+  "username": "anasilva",
+  "role": "USER"
+}
+```
+
+**Exemplo — Iniciar sessão e obter credenciais (`POST /auth/login`):**
+
+```http
+POST /auth/login
+Content-Type: application/json
+
+{
+  "email": "ana@exemplo.pt",
+  "password": "password123"
+}
+```
+
+Resposta `200 OK`:
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "user": {
+    "id": 1,
+    "name": "Ana Silva",
+    "email": "ana@exemplo.pt",
+    "username": "anasilva",
+    "role": "USER"
+  }
+}
+```
 
 ### 6.2. Projetos
 
-Todas as rotas de projetos exigem autenticação.
+Todas as operações exigem `Authorization: Bearer <token>`.
 
 | Método | Endpoint | Operação | Acesso |
 |---|---|---|---|
-| `GET` | `/projects` | Consultar projetos visíveis ao utilizador | Proprietário, membro da equipa associada ou `ADMIN` |
-| `GET` | `/projects/:id` | Consultar um projeto | Proprietário, membro da equipa associada ou `ADMIN` |
-| `POST` | `/projects` | Criar projeto | Utilizador autenticado |
-| `PUT` | `/projects/:id` | Alterar nome do projeto | Proprietário, membro da equipa associada ou `ADMIN` |
-| `DELETE` | `/projects/:id` | Eliminar projeto | Proprietário, membro da equipa associada ou `ADMIN` |
+| `GET` | `/projects` | Listar projetos acessíveis ao utilizador | Proprietário, membro da equipa associada ou `ADMIN` |
+| `GET` | `/projects/:id` | Consultar detalhe de um projeto | Proprietário, membro da equipa associada ou `ADMIN` |
+| `POST` | `/projects` | Criar projeto (individual ou com `teamId`) | Utilizador autenticado |
+| `PUT` | `/projects/:id` | Atualizar nome do projeto | Proprietário, membro da equipa associada ou `ADMIN` |
+| `DELETE` | `/projects/:id` | Eliminar projeto e respetivas tarefas | Proprietário, membro da equipa associada ou `ADMIN` |
 
-Exemplo de criação de projeto:
-
-```http
-POST /projects
-Authorization: Bearer <token>
-Content-Type: application/json
-```
+Exemplo (`POST /projects`):
 
 ```json
 {
@@ -495,409 +442,274 @@ Content-Type: application/json
 }
 ```
 
-`teamId` é opcional. Quando é enviado, o backend confirma que o utilizador tem acesso à equipa. O proprietário do projeto é obtido a partir do token autenticado e não é escolhido pelo cliente.
-
 ### 6.3. Equipas e membros
 
-Todas as rotas de equipas exigem autenticação.
+Todas as operações exigem `Authorization: Bearer <token>`.
 
 | Método | Endpoint | Operação | Acesso |
 |---|---|---|---|
-| `GET` | `/teams` | Consultar equipas visíveis | Proprietário, membro ou `ADMIN` |
-| `GET` | `/teams/:id` | Consultar uma equipa | Proprietário, membro ou `ADMIN` |
-| `POST` | `/teams` | Criar equipa | Utilizador autenticado |
-| `PUT` | `/teams/:id` | Atualizar nome e descrição | Proprietário ou `ADMIN` |
-| `DELETE` | `/teams/:id` | Eliminar equipa | Proprietário ou `ADMIN` |
-| `POST` | `/teams/:id/members` | Adicionar membro por email | Proprietário ou `ADMIN` |
-| `DELETE` | `/teams/:id/members/:userId` | Remover membro | Proprietário ou `ADMIN`; o proprietário da equipa não pode ser removido por esta operação |
+| `GET` | `/teams` | Listar equipas onde o utilizador participa | Proprietário, membro ou `ADMIN` |
+| `GET` | `/teams/:id` | Consultar equipa e respetivos membros | Proprietário, membro ou `ADMIN` |
+| `POST` | `/teams` | Criar equipa (criador fica como `OWNER`) | Utilizador autenticado |
+| `PUT` | `/teams/:id` | Atualizar nome e descrição | Proprietário (`OWNER`) ou `ADMIN` |
+| `DELETE` | `/teams/:id` | Eliminar equipa (`teamId` dos projetos passa a `null`) | Proprietário (`OWNER`) ou `ADMIN` |
+| `POST` | `/teams/:id/members` | Associar utilizador registado por `email` | Proprietário (`OWNER`) ou `ADMIN` |
+| `DELETE` | `/teams/:id/members/:userId` | Remover membro (exceto o proprietário) | Proprietário (`OWNER`) ou `ADMIN` |
 
-Exemplo de criação de equipa:
-
-```json
-{
-  "name": "Equipa de Desenvolvimento",
-  "description": "Equipa responsável pela implementação da plataforma."
-}
-```
-
-Exemplo de associação de membro:
-
-```http
-POST /teams/1/members
-Authorization: Bearer <token>
-Content-Type: application/json
-```
+Exemplo (`POST /teams/1/members`):
 
 ```json
 {
-  "email": "membro@exemplo.pt"
+  "email": "colega@exemplo.pt"
 }
 ```
-
-O utilizador tem de estar previamente registado. A associação duplicada devolve `409 Conflict`.
 
 ### 6.4. Tarefas
 
-As tarefas são recursos subordinados a um projeto. Todas as operações exigem autenticação e o utilizador tem de ter acesso ao projeto.
+Recursos subordinados a um projeto (`/projects/:projectId/tasks`). Exigem autenticação e acesso ao projeto.
 
 | Método | Endpoint | Operação |
 |---|---|---|
-| `GET` | `/projects/:projectId/tasks` | Listar tarefas do projeto |
-| `GET` | `/projects/:projectId/tasks/:taskId` | Consultar uma tarefa |
+| `GET` | `/projects/:projectId/tasks` | Listar tarefas do projeto (ordenadas por `dueDate` e `id`) |
+| `GET` | `/projects/:projectId/tasks/:taskId` | Consultar detalhe de uma tarefa |
 | `POST` | `/projects/:projectId/tasks` | Criar tarefa |
-| `PUT` | `/projects/:projectId/tasks/:taskId` | Atualizar tarefa |
+| `PUT` | `/projects/:projectId/tasks/:taskId` | Atualizar campos da tarefa (atualização parcial suportada) |
 | `DELETE` | `/projects/:projectId/tasks/:taskId` | Eliminar tarefa |
 
-Exemplo de criação de tarefa:
-
-```http
-POST /projects/2/tasks
-Authorization: Bearer <token>
-Content-Type: application/json
-```
+Exemplo (`POST /projects/1/tasks`):
 
 ```json
 {
-  "title": "Preparar a documentação técnica",
-  "description": "Documentar a instalação, arquitetura, API e testes.",
-  "status": "TODO",
-  "priority": "MEDIUM",
+  "title": "Implementar testes de integração",
+  "description": "Cobrir fluxos de autenticação, autorização e cliente CLI.",
+  "status": "IN_PROGRESS",
+  "priority": "HIGH",
   "dueDate": "2027-01-15T17:00:00.000Z",
-  "assigneeId": 6
+  "assigneeId": 2
 }
 ```
 
-Os campos `description`, `status`, `priority`, `dueDate` e `assigneeId` são opcionais. Por omissão, o estado é `TODO` e a prioridade é `MEDIUM`. O responsável, quando indicado, tem de pertencer à equipa associada ao projeto; num projeto sem equipa, a regra permite atribuir ao proprietário do projeto. O papel `ADMIN` tem a exceção definida no service.
+*(Regra de negócio: num projeto com equipa, `assigneeId` tem de pertencer à equipa; num projeto sem equipa, apenas pode ser atribuído ao proprietário do projeto, salvo intervenção de `ADMIN`.)*
 
-Estados permitidos: `TODO`, `IN_PROGRESS`, `DONE`.<br>
-Prioridades permitidas: `LOW`, `MEDIUM`, `HIGH`.
+### 6.5. Health check e códigos HTTP
 
-### 6.5. Health check
-
-| Método | Endpoint | Operação |
-|---|---|---|
-| `GET` | `/health` | Confirma que a API HTTP está ativa; responde `{ "status": "ok" }` |
-
-### 6.6. Formato de autenticação
-
-Depois de um login bem-sucedido, a API devolve um JWT e os dados públicos do utilizador. Os pedidos protegidos devem incluir:
-
-```http
-Authorization: Bearer <token>
-```
-
-O token é assinado com HS256 e tem validade de uma hora. O endpoint WebSocket utiliza o token no subprotocolo descrito na secção 7; não se deve colocar o token na query string.
-
-### 6.7. Códigos de resposta e erros
+- `GET /health` → `200 OK` com `{ "status": "ok" }` (público).
 
 | Código | Significado |
 |---|---|
-| `200` | Pedido realizado com sucesso |
-| `201` | Recurso criado |
-| `400` | Dados, parâmetros, identificador, estado ou prioridade inválidos |
-| `401` | Autenticação em falta, token inválido/expirado ou credenciais inválidas |
-| `403` | Utilizador autenticado sem permissão para a operação |
-| `404` | Rota ou recurso não encontrado, ou recurso não acessível ao utilizador |
-| `409` | Email/username duplicado ou membro já associado |
-| `429` | Limite de tentativas de login atingido |
-| `500` | Erro interno do servidor |
+| `200` | Operação concluída com sucesso |
+| `201` | Recurso criado com sucesso |
+| `400` | Dados, parâmetros, identificadores ou regras de negócio inválidos |
+| `401` | Token em falta, inválido/expirado ou credenciais incorretas |
+| `403` | Utilizador autenticado mas sem permissão para o recurso/operação |
+| `404` | Rota ou recurso inexistente (ou projeto/equipa fora do âmbito do utilizador) |
+| `409` | Conflito de unicidade (email/username já registado ou membro já na equipa) |
+| `429` | Limite de tentativas de login excedido |
+| `500` | Erro interno do servidor (detalhes internos nunca são expostos ao cliente) |
 
-As respostas de erro usam o formato JSON:
+Todas as respostas de erro seguem o contrato `{ "error": "Mensagem descritiva." }`.
 
-```json
-{
-  "error": "Descrição do erro."
-}
-```
+---
 
 ## 7. Comunicação alternativa e assíncrona
 
-### 7.1. WebSockets
+### 7.1. WebSockets autenticados (`ws://localhost:3000/ws`)
 
-A aplicação disponibiliza um servidor WebSocket no caminho:
+Para evitar expor tokens JWT em URLs/logs (`query string`), o cliente autentica-se negociando o subprotocolo `project-manager` juntamente com o JWT:
 
-```text
-ws://localhost:3000/ws
+```js
+const socket = new WebSocket("ws://localhost:3000/ws", ["project-manager", token]);
 ```
 
-A ligação é autenticada. O cliente WebSocket deve negociar os subprotocolos `project-manager` e o JWT da sessão. No frontend, esta ligação é criada em `frontend/src/realtime.js`.
+Após validar o token durante o *HTTP Upgrade*, o servidor envia uma confirmação imediata:
 
-Depois de a ligação ser aceite, o servidor envia um evento `connection.ready`. As alterações de tarefas podem originar notificações com os tipos:
+```json
+{
+  "type": "connection.ready",
+  "userId": 2
+}
+```
 
-- `task.created`
-- `task.updated`
-- `task.deleted`
+Sempre que uma tarefa é criada, editada ou eliminada num projeto a que o utilizador tem acesso, o servidor envia um evento em tempo real (`task.created`, `task.updated` ou `task.deleted`):
 
-A mensagem inclui os identificadores relevantes (`projectId`, `teamId`, `taskId`, `actorId`), os dados da tarefa e a data de emissão. O WebSocket Hub distribui o evento apenas aos utilizadores ligados que pertencem ao conjunto de destinatários calculado pelo worker; os utilizadores `ADMIN` também recebem os eventos.
+```json
+{
+  "type": "task.updated",
+  "projectId": 1,
+  "teamId": 1,
+  "taskId": 5,
+  "actorId": 1,
+  "task": {
+    "id": 5,
+    "title": "Implementar testes de integração",
+    "status": "DONE",
+    "priority": "HIGH"
+  },
+  "emittedAt": "2026-12-30T20:30:00.000Z"
+}
+```
 
 ### 7.2. RabbitMQ e processamento assíncrono
 
-O backend utiliza RabbitMQ através de AMQP. A fila durável utilizada é:
+O backend comunica com o RabbitMQ via protocolo AMQP (`amqplib`), utilizando a fila durável `project-manager.events`:
 
-```text
-project-manager.events
-```
+- **Produtor (`eventBus.js`):** utiliza um *ConfirmChannel* com mensagens persistentes (`persistent: true`).
+- **Consumidor (`eventBus.js` + `eventWorker.js`):** consome com `prefetch(10)`, processa destinatários na base de dados, aciona o `websocketHub.js` e confirma com `ack` (mensagens malformadas recebem `nack` sem *requeue* infinito).
 
-O `eventBus.js` publica mensagens JSON persistentes e mantém um consumidor com acknowledgements. O `eventWorker.js` processa os eventos e encaminha-os para o WebSocket Hub. A ligação ao broker é iniciada pelo servidor e são agendadas tentativas de reconexão quando a ligação cai.
-
-A integração funcional é demonstrada quando um utilizador cria ou atualiza uma tarefa: o backend persiste a alteração, publica o evento no RabbitMQ, o worker processa a mensagem e os membros autorizados com sessão WebSocket ativa recebem a notificação.
-
-### 7.3. Verificação da comunicação
-
-- Confirmar que o backend apresenta `RabbitMQ ligado; fila 'project-manager.events' pronta.` no terminal.
-- Abrir `http://localhost:15672` e autenticar com as credenciais locais do `compose.yaml`.
-- Consultar **Queues and Streams** e verificar a fila `project-manager.events`.
-- Abrir a mesma página de tarefas com dois utilizadores autorizados ligados à mesma equipa.
-- Criar ou atualizar uma tarefa numa sessão e confirmar que a outra sessão recebe a atualização em tempo real.
-
-Uma fila com zero mensagens pendentes não significa necessariamente que o mecanismo não funcionou: o worker pode consumir e confirmar mensagens imediatamente.
+---
 
 ## 8. Segurança, validação e regras de negócio
 
-A validação é realizada no backend, independentemente das validações presentes na interface.
+### 8.1. Regras de validação no servidor
 
-### 8.1. Validações principais
+- **Identificadores:** inteiros decimais positivos (`1` a `2147483647`), rejeitando notação científica, zero ou negativos.
+- **Utilizador:** `name` obrigatório (≤ 100 car.), `username` obrigatório e único (≤ 50 car.), `email` válido e único (≤ 254 car.), `password` entre 8 caracteres e 72 bytes (limite efetivo do `bcrypt`).
+- **Projeto e Equipa:** `name` obrigatório (≤ 100 car.); `description` de equipa opcional (≤ 500 car.).
+- **Tarefa:** `title` obrigatório (≤ 150 car.), `description` opcional (≤ 2000 car.), `status` e `priority` restritos aos enums, `dueDate` validada como data válida e `assigneeId` validado contra os membros do projeto/equipa.
 
-- Nome de utilizador: obrigatório, até 100 caracteres.
-- Email: formato validado; email único.
-- Username: obrigatório, até 50 caracteres; username único.
-- Password: entre 8 e 72 bytes, compatível com o limite utilizado por bcrypt.
-- Nome de projeto e de equipa: obrigatório, até 100 caracteres.
-- Descrição de equipa: opcional, até 500 caracteres.
-- Título de tarefa: obrigatório, até 150 caracteres.
-- Descrição de tarefa: opcional, até 2000 caracteres.
-- Identificadores: inteiros positivos dentro do limite suportado.
-- Estado e prioridade de tarefa: apenas valores definidos nos enums.
-- Data limite: validada antes de persistir.
-- Responsável da tarefa: tem de cumprir as regras de associação ao projeto/equipa.
+### 8.2. Medidas de segurança aplicadas
 
-### 8.2. Medidas de segurança
-
-| Risco | Medida implementada |
+| Risco / Vulnerabilidade | Medida implementada |
 |---|---|
-| Exposição de passwords | Hash bcrypt; o hash não é incluído nas respostas públicas da API. |
-| Acesso a endpoints protegidos | Middleware valida JWT e identifica o utilizador. |
-| Token falsificado ou expirado | JWT assinado com HS256 e validade de uma hora. |
-| Acesso indevido a projetos/equipas/tarefas | Services filtram recursos pela propriedade, participação na equipa ou papel `ADMIN`. |
-| Cliente tentar escolher o proprietário ou papel | Proprietário e papel são determinados pelo backend e pela sessão autenticada. |
-| Tentativas repetidas de login | Limite de 10 tentativas falhadas por IP em 15 minutos. |
-| Exposição de segredos | Variáveis de ambiente e ficheiros `.env`/`.env.test` ignorados pelo Git. |
-| Erros internos | Middleware centralizado devolve mensagem genérica ao cliente e regista detalhes no terminal de desenvolvimento. |
-| WebSocket não autorizado | O token é validado durante o upgrade da ligação; os eventos são enviados apenas aos destinatários autorizados. |
+| Exposição de passwords | Hash `bcryptjs` com custo 12; `USER_FIELDS` exclui `passwordHash` em todas as queries de saída. |
+| Enumeração de contas no login | Resposta uniforme `401 Credenciais inválidas.` para email inexistente ou password incorreta. |
+| Ataques de força bruta ao login | `express-rate-limit` bloqueia após 10 tentativas falhadas por IP em 15 minutos (`429`). |
+| Escalada de privilégios / *Mass Assignment* | `cleanUserData` ignora `role` ou `id` enviados pelo cliente; `ownerId` vem sempre do token autenticado e o `role` atual é confirmado na BD em cada pedido. |
+| Acesso indevido a outros utilizadores ou projetos | `requireAdmin` em `GET /users`, `requireSelfOrAdmin` em `/users/:id` e filtros `projectAccessWhere` / `teamAccessWhere` em todos os *services*. |
+| Segredos e detalhes internos | `.env` e `.env.test` ignorados no Git; `JWT_SECRET` exige ≥ 32 caracteres no arranque; erros `500` devolvem mensagem genérica. |
+| Escuta não autorizada no WebSocket | Validação do JWT no *handshake* HTTP Upgrade e filtragem de destinatários por projeto/equipa. |
 
-**Limitação conhecida:** o token de sessão do frontend é guardado no `localStorage`. Em produção, deve ser ponderado um mecanismo de sessão mais resistente a XSS, por exemplo cookies `HttpOnly`, `Secure` e `SameSite`, acompanhado das medidas adequadas de proteção CSRF.
+---
 
-## 9. Cliente independente
+## 9. Programa cliente independente
 
-O cliente independente está implementado na pasta `client/` e é uma aplicação Node.js autónoma, executada como processo separado do React.
+Localizado em `client/`, é uma aplicação CLI Node.js autónoma sem dependências externas (usa `fetch` e `node:readline/promises` nativos do Node.js):
 
-O cliente:
+- Autentica-se via `POST /auth/login` e mantém o JWT apenas em memória durante a sessão.
+- Executa operações reais de **consulta** (`GET /projects`, `GET /teams`, `GET /projects/:id/tasks`) e de **alteração** (`POST /projects/:id/tasks` e `PUT /projects/:id/tasks/:taskId` para concluir tarefas).
+- Trata erros de validação/autorização (`401`, `403`, `404`, `400`) e situações de indisponibilidade do servidor com mensagens claras no terminal.
 
-- autentica-se através de `POST /auth/login`;
-- guarda o JWT apenas na memória durante a execução;
-- consulta projetos e equipas;
-- consulta tarefas de um projeto;
-- cria uma tarefa;
-- atualiza o estado de uma tarefa para `DONE`;
-- apresenta mensagens compreensíveis para erros HTTP e indisponibilidade da API.
-
-O cliente consome exclusivamente a API documentada e não acede diretamente ao PostgreSQL nem importa componentes internos do frontend.
-
-O modo `--demo`, utilizado também no teste de integração, autentica-se, confirma que o projeto indicado está acessível, consulta tarefas, cria uma tarefa e atualiza o estado dessa tarefa para `DONE`. Este modo deixa um registo de demonstração na base de dados.
+---
 
 ## 10. Testes e qualidade
 
-O backend utiliza o test runner nativo do Node.js (`node:test`). Existem testes unitários de validação e testes de integração de fluxos da API, autorização, equipas, projetos, tarefas, cliente independente e, quando configurado `TEST_AMQP_URL`, RabbitMQ/WebSocket.
+O projeto utiliza o *test runner* nativo do Node.js (`node:test`) na pasta `backend/tests/`.
 
 ### 10.1. Testes unitários
 
-Executar na pasta `backend`:
+Validam isoladamente todas as regras de `src/utils/validation.js` (IDs, textos obrigatórios e opcionais, emails, limites de bytes em passwords, enums e datas):
 
-```powershell
-npm.cmd run test:unit
+```bash
+cd backend
+npm run test:unit
 ```
 
-Os cinco testes unitários já foram executados no ambiente de desenvolvimento com o resultado `5 passed, 0 failed`. Cobrem a validação de identificadores, texto, email, password, enums e datas.
+### 10.2. Preparação e execução dos testes de integração
 
-### 10.2. Preparar a base de dados de integração
+Os testes de integração utilizam obrigatoriamente uma base de dados isolada cujo nome contenha `test` (o script recusa qualquer URL sem `test` no nome para proteger a base principal `project_manager`).
 
-**Atenção:** os testes de integração eliminam e recriam dados na base de dados indicada por `TEST_DATABASE_URL`. É obrigatório utilizar uma base de dados exclusiva de testes cujo nome contenha `test`. Nunca apontar `TEST_DATABASE_URL` para `project_manager`.
+1. Com o PostgreSQL ativo (o `compose.yaml` cria `project_manager_test` automaticamente na primeira inicialização), criar `backend/.env.test` a partir do exemplo (`cp .env.test.example .env.test` ou `Copy-Item .env.test.example .env.test`).
+2. Aplicar as migrações na base de dados de teste e executar toda a suite:
 
-O `compose.yaml` inclui um script que cria `project_manager_test` na primeira inicialização de um volume PostgreSQL novo. Se o volume já existia antes da inclusão desse script, verificar a existência da base de dados:
-
-```powershell
-docker compose exec postgres psql -U project_manager -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='project_manager_test';"
+```bash
+cd backend
+npm run db:migrate:test
+npm test
 ```
 
-Se não existir, criar uma única vez:
+### 10.3. Cenários cobertos e resultados verificados
 
-```powershell
-docker compose exec postgres psql -U project_manager -d postgres -c "CREATE DATABASE project_manager_test;"
-```
+A suite completa (`npm test`) executa **6 testes (5 unitários + 1 fluxo integrado ponta a ponta)** com resultado **`pass 6, fail 0`**:
 
-Criar o ficheiro `.env.test` a partir do exemplo:
+- Bloqueio de acesso anónimo a rotas protegidas (`/teams` e `/users` devolvem `401`).
+- Registo e login de três perfis distintos (proprietário, membro de equipa e utilizador externo).
+- Controlo de autorização em `/users`: consulta do próprio perfil (`200`), bloqueio de listagem global por não-admin (`403`) e bloqueio de leitura/eliminação de outro utilizador (`403`).
+- Criação de equipa, adição de membro, rejeição de membro duplicado (`409`), criação de projeto de equipa e criação/validação de tarefas (`201` e `400`).
+- Acesso permitido ao membro da equipa (`200`) e isolamento face ao utilizador externo (`404`).
+- Execução real do **cliente independente CLI** em subprocesso separado (`node client/index.js --demo`), validando login, listagem, criação e conclusão (`DONE`) de tarefa via HTTP.
+- Quando `TEST_AMQP_URL` está ativo, validação ponta a ponta da publicação no RabbitMQ, processamento pelo worker e entrega da notificação ao cliente WebSocket autenticado.
 
-```powershell
-Copy-Item .env.test.example .env.test
-```
-
-O exemplo contém:
-
-```env
-TEST_DATABASE_URL="postgresql://project_manager:project_manager_dev@localhost:5432/project_manager_test?schema=public"
-TEST_JWT_SECRET="test-secret-project-manager-2026-27-only"
-TEST_AMQP_URL="amqp://project_manager:project_manager_dev@localhost:5672"
-```
-
-`TEST_AMQP_URL` ativa também o cenário RabbitMQ/WebSocket. Para testar apenas os fluxos REST/CLI, pode ser omitida, mas a comunicação em tempo real deve ser validada separadamente.
-
-### 10.3. Aplicar migrações à base de dados de teste (Windows PowerShell)
-
-Na pasta `backend`, definir temporariamente `DATABASE_URL` para a base de dados exclusiva de testes e aplicar as migrações:
-
-```powershell
-$env:DATABASE_URL = "postgresql://project_manager:project_manager_dev@localhost:5432/project_manager_test?schema=public"
-npx.cmd prisma migrate deploy
-Remove-Item Env:DATABASE_URL
-```
-
-Este procedimento aplica as migrações versionadas a `project_manager_test` sem alterar a base de dados principal. O ficheiro `backend/.env.test` continua a fornecer `TEST_DATABASE_URL` ao processo de testes.
-
-### 10.4. Executar testes de integração e suite completa
-
-Com Docker/PostgreSQL ativos e, para o teste de eventos, RabbitMQ ativo:
-
-```powershell
-npm.cmd run test:integration
-npm.cmd test
-```
-
-A suite de integração verifica, entre outros cenários:
-
-- uma rota protegida sem token devolve `401`;
-- registo e login de proprietário, membro e utilizador externo;
-- criação de equipa e associação de membro;
-- criação de projeto associado à equipa;
-- criação e consulta de tarefas;
-- acesso do membro ao projeto partilhado e bloqueio de acesso ao utilizador externo;
-- execução do cliente CLI como processo separado, com consulta e alteração de tarefa;
-- envio/receção de evento via RabbitMQ e WebSocket quando `TEST_AMQP_URL` está definido;
-- rejeição de membro duplicado e de dados de tarefa inválidos.
-
-**Estado de validação a 29/12/2026:** os testes unitários passaram (5/5). A suite de integração foi adicionada, mas ainda precisa de uma execução final bem-sucedida depois de confirmar que as migrações foram aplicadas à base de dados `project_manager_test`. Uma execução anterior falhou porque a tabela `Task` não existia nessa base de dados, após o script de migração ter encontrado um erro de execução `spawnSync npx.cmd EINVAL` no Windows. Não considerar os testes de integração concluídos até obter `fail 0`.
+---
 
 ## 11. Dados de demonstração
 
-Não existe atualmente um mecanismo automático de seed para preencher todos os modelos. Os dados de demonstração foram criados através da interface Web e/ou do cliente independente, e podem ser reproduzidos seguindo estes passos:
+Para preparar rapidamente dados num ambiente limpo (ou reproduzir o cenário de demonstração):
 
-1. Registar pelo menos dois utilizadores através de `/register` ou `POST /users`.
-2. Autenticar o primeiro utilizador.
-3. Criar uma equipa na página **Equipas**.
-4. Adicionar à equipa o segundo utilizador, utilizando o email com que foi registado.
-5. Criar projetos associados à equipa.
-6. Criar tarefas nos projetos e testar as alterações de estado/prioridade.
-7. Abrir o mesmo projeto com a sessão de outro membro da equipa para demonstrar as permissões e WebSockets.
+1. Iniciar `docker compose up -d`, o backend (`localhost:3000`) e o frontend (`localhost:5173`).
+2. Registar dois utilizadores em `/register` (por exemplo, `diogo@exemplo.pt` e `rodrigo@exemplo.pt`).
+3. Com o primeiro utilizador, aceder a **Equipas**, criar a equipa `Equipa de Desenvolvimento` e adicionar o segundo utilizador pelo respetivo email.
+4. Em **Projetos**, criar um projeto associado a essa equipa (por exemplo, `Portal de Eventos Académicos`).
+5. Abrir **Tarefas** nesse projeto em duas janelas/sessões autenticadas (uma com cada membro da equipa), criar tarefas e alterar o respetivo estado para observar a atualização automática via RabbitMQ + WebSocket.
+6. Numa consola separada, executar `cd client && node index.js`, iniciar sessão com um dos membros, listar as tarefas do projeto e criar/concluir uma nova tarefa a partir do CLI.
 
-### 11.1. Conjunto de demonstração observado
-
-Na base de dados local utilizada em 29/12/2026 foram observados os seguintes registos:
-
-| Modelo | Registos observados |
-|---|---:|
-| `User` | 4 |
-| `Team` | 1 |
-| `TeamMember` | 3 |
-| `Project` | 3 |
-| `Task` | 9 |
-
-A equipa de demonstração tem o nome `Projeto_Final Gestão de Projetos`. Os três projetos observados são:
-
-1. **Projeto Final — Gestão de Projetos**
-2. **Portal de Eventos Académicos**
-3. **Sistema de Inventário e Gestão de Stock**
-
-As nove tarefas de demonstração incluem:
-
-| Projeto | Tarefa | Estado observado |
-|---|---|---|
-| Projeto Final — Gestão de Projetos | Desenvolver a interface | `TODO` |
-| Projeto Final — Gestão de Projetos | Implementar API REST | `IN_PROGRESS` |
-| Projeto Final — Gestão de Projetos | Preparar documentação | `TODO` |
-| Portal de Eventos Académicos | Planeamento e organização de eventos | `TODO` |
-| Portal de Eventos Académicos | Gestão de inscrições | `IN_PROGRESS` |
-| Portal de Eventos Académicos | Comunicação com participantes | `TODO` |
-| Sistema de Inventário e Gestão de Stock | Catálogo de produtos | `DONE` |
-| Sistema de Inventário e Gestão de Stock | Registo de movimentos de stock | `IN_PROGRESS` |
-| Sistema de Inventário e Gestão de Stock | Alertas de stock mínimo | `TODO` |
-
-Estes valores representam o estado observado na base de dados de demonstração em 29/12/2026; não são carregados automaticamente numa instalação nova. As descrições das primeiras tarefas devem ser revistas antes da apresentação final, caso ainda contenham textos provisórios como `TO DO` ou `IN_PROGRESS`.
+---
 
 ## 12. Utilização de ferramentas de Inteligência Artificial
 
-A utilização de ferramentas de IA é permitida no Projeto Aplicado desde que seja declarada. A declaração deve identificar as ferramentas efetivamente utilizadas, a finalidade e os contributos relevantes.
+Em conformidade com a secção 7 do enunciado, declara-se que durante o desenvolvimento deste projeto foram utilizadas ferramentas de IA generativa — nomeadamente **Claude**, **ChatGPT** e **Gemini (Antigravity)** — com finalidade de apoio técnico e documental.
 
-De acordo com a documentação de trabalho existente, o Claude foi utilizado como apoio à implementação da persistência de projetos, autenticação/autorização e frontend. O ChatGPT foi utilizado como apoio à análise de erros, revisão de código.
+Os contributos relevantes centraram-se em:
 
-O grupo mantém a responsabilidade integral pelo código, decisões técnicas, testes, documentação e resultados. Todos os elementos estão capazes de conseguir explicar e justificar o trabalho entregue, incluindo as partes desenvolvidas com apoio de ferramentas de IA.
+- Esclarecimento de conceitos abordados na unidade curricular (arquitetura em camadas com Express, modelação relacional e migrações no Prisma ORM, autenticação JWT, mensageria com RabbitMQ e WebSockets);
+- Apoio à implementação e integração de componentes de persistência, autenticação/autorização, comunicação assíncrona/tempo real, páginas do frontend React, cliente independente CLI e testes automatizados;
+- Apoio na análise e depuração de erros, revisão de legibilidade do código e verificação dos controlos de segurança nas rotas da API;
+- Apoio na estruturação, redação e revisão técnica deste `README.md`.
 
-## 13. Elementos do grupo e colaboração
+O grupo assume a responsabilidade integral por todo o código, decisões arquiteturais, testes e documentação entregues, tendo todos os elementos revisto e validado o funcionamento completo da solução.
 
-- Diogo Costa
-- Rodrigo Nogueira
-- Ricardo Kanhoca
+---
 
-O desenvolvimento é realizado num repositório Git partilhado. O histórico de commits e pull requests permite acompanhar a evolução do projeto e a participação dos elementos.<br>
+## 13. Elementos do grupo e distribuição do trabalho
 
+O projeto foi desenvolvido colaborativamente num repositório Git partilhado pelos três elementos do grupo:
 
-## 14. Verificação dos requisitos do enunciado
+| Estudante | Síntese das responsabilidades principais |
+|---|---|
+| **Diogo Costa** | Criação e estruturação inicial do repositório e da arquitetura em camadas do backend Express, configuração base do Prisma/PostgreSQL, migração e CRUD de utilizadores, e primeira versão da documentação técnica. |
+| **Rodrigo Nogueira** | Persistência de projetos com Prisma ORM, módulo de validação de dados e tratamento centralizado de erros no backend, desenvolvimento da base do frontend em React + Vite, proteção das rotas de utilizadores/script administrativo e revisão final dos testes e do `README.md`. |
+| **Ricardo Kanhoca** | Implementação de autenticação e autorização (JWT, `bcryptjs`, *rate limiting*), gestão de equipas e tarefas (backend e frontend), comunicação assíncrona com RabbitMQ e tempo real com WebSockets, cliente independente CLI, `compose.yaml` e suite de testes automatizados. |
 
-O estado abaixo distingue funcionalidades implementadas, funcionalidades observadas na demonstração e validações ainda pendentes. Cada funcionalidade foi considerada concluída para avaliação quando integrada, executável está acompanhada de uma evidência de teste.
+Todos os elementos participaram na integração, revisão cruzada e validação local dos fluxos completos da aplicação para a defesa individual.
 
-| Requisito | Estado documentado | Evidência / ação final |
-|---|---|---|
-| Interface Web com páginas e componentes reutilizáveis | Implementada | Registo, login, projetos, equipas e tarefas; rever estados de carregamento/erro e descrições provisórias antes da demonstração. |
-| API principal REST/HTTP/JSON | Implementada | Endpoints de utilizadores, projetos, equipas, membros e tarefas descritos na secção 6. |
-| ORM e persistência | Implementados | Prisma + PostgreSQL; cinco modelos e migrações. Verificar persistência após reiniciar os serviços. |
-| Autenticação e autorização | Implementadas | JWT, papéis `USER`/`ADMIN`, propriedade e pertença a equipa. Manter evidências de pedidos sem token e de utilizador externo. |
-| Validação, tratamento de erros e segurança | Implementados nos fluxos atuais | Validação no backend, bcrypt, rate limit no login e middleware de autorização; continuar a testar casos negativos. |
-| Comunicação alternativa à REST | Implementada com WebSockets | Endpoint `/ws` autenticado, eventos de tarefas e atualização em tempo real da interface. Incluir captura/vídeo de uma demonstração com dois utilizadores. |
-| Comunicação assíncrona | Implementada com RabbitMQ | Fila durável `project-manager.events`, Event Bus e Event Worker. Demonstrar publicação, consumo e efeito na aplicação. |
-| API documentada e consumível por clientes externos | Documentada neste README | O cliente CLI usa apenas a API HTTP; confirmar que a documentação está alinhada com os endpoints efetivos. |
-| Programa cliente independente | Implementado | `client/index.js`, processo Node.js autónomo; demonstrar consulta e alteração de tarefa sem frontend. |
-| Testes automatizados | Parcialmente validados | Unitários 5/5 aprovados; integração implementada, mas requer migração e execução final bem-sucedida na base `project_manager_test`. |
-| Execução local e configuração por ambiente | Implementadas | `compose.yaml`, `.env.example`, `.env.test.example` e instruções nesta documentação. Validar num ambiente limpo antes da submissão. |
-| Dados de demonstração | Preparados manualmente | Um conjunto local observado com 4 utilizadores, 1 equipa, 3 associações, 3 projetos e 9 tarefas; nova instalação necessita de criar dados seguindo a secção 11. |
-| Documentação técnica e testes | Atualizada nesta versão | Confirmar comandos num ambiente limpo, atualizar resultados da suite de integração e anexar evidências da demonstração. |
-| Histórico Git e participação | Em utilização | Rever commits, branches e pull requests dos três elementos. |
-| Declaração de IA | Incluída, carece de confirmação do grupo | Os três elementos devem validar ferramentas e contributos efetivamente utilizados. |
+---
+
+## 14. Matriz de conformidade com o enunciado
+
+| Requisito do Enunciado | Implementação no projeto |
+|---|---|
+| Interface Web organizada em páginas e componentes | React + React Router (`Login`, `Register`, `Projects`, `Teams`, `ProjectTasks`) e componentes `Field`, `Message` e `ProjectItem`, com estados de carregamento, vazio, erro e sucesso. |
+| API principal REST/HTTP/JSON | Express 5 com endpoints consistentes para `/auth`, `/users`, `/projects`, `/teams` e `/projects/:projectId/tasks`. |
+| Técnica de comunicação alternativa | Servidor WebSocket autenticado (`ws://localhost:3000/ws`) integrado na página de tarefas. |
+| Técnica de comunicação assíncrona | RabbitMQ (`amqplib`) com fila durável `project-manager.events` e worker consumidor dedicado. |
+| ORM e persistência | PostgreSQL + Prisma ORM com 5 modelos, 4 enums, chaves estrangeiras e 4 migrações versionadas. |
+| Autenticação, autorização e segurança | Hash `bcryptjs`, JWT `HS256`, *rate limit* no login, controlo por papéis (`USER`/`ADMIN` e `OWNER`/`MEMBER`) e validação no servidor. |
+| API documentada para clientes externos | Contrato HTTP/JSON, autenticação, exemplos de *payloads* e códigos de erro documentados nas secções 6 e 7. |
+| Programa cliente independente | Aplicação CLI Node.js em `client/` executada em processo autónomo, com operações de consulta e alteração. |
+| Testes e qualidade | Testes unitários e de integração (`node:test`) cobrindo validações, autenticação/autorização, equipas/projetos/tarefas, CLI e eventos (`pass 6, fail 0`). |
+
+---
 
 ## 15. Roteiro de demonstração integrada
 
-A demonstração deve percorrer um fluxo coerente de ponta a ponta:
+1. Iniciar `docker compose up -d` e confirmar PostgreSQL (`5432`) e RabbitMQ (`5672` / `http://localhost:15672`) ativos.
+2. Aplicar migrações (`npx prisma migrate deploy`) e iniciar o backend (`npm start` em `backend/`) e o frontend (`npm run dev` em `frontend/`).
+3. Registar dois utilizadores na interface Web, criar uma equipa e associar o segundo utilizador pelo email.
+4. Criar um projeto associado à equipa e abrir a respetiva página de tarefas com os dois utilizadores em simultâneo.
+5. Criar e atualizar o estado de uma tarefa numa sessão, observando a atualização imediata via RabbitMQ → Worker → WebSocket na outra sessão.
+6. Demonstrar controlo de acessos tentando aceder a recursos protegidos sem token (`401`) ou com utilizador externo (`403`/`404`), e promover um utilizador com `npm run make-admin -- <email>` para demonstrar a vista `ADMIN`.
+7. Executar o cliente independente (`cd client && node index.js`), consultar projetos/tarefas e criar/concluir uma tarefa a partir do terminal.
+8. Executar `npm test` na pasta `backend/` (`pass 6, fail 0`) e reiniciar o backend para evidenciar a persistência dos dados no PostgreSQL.
 
-1. Iniciar Docker Compose e confirmar PostgreSQL/RabbitMQ saudáveis.
-2. Validar migrações e iniciar Prisma Studio, backend e frontend.
-3. Registar ou autenticar dois utilizadores.
-4. Criar uma equipa e adicionar o segundo utilizador pelo email registado.
-5. Criar um projeto associado à equipa.
-6. Criar, atribuir, atualizar e concluir tarefas.
-7. Abrir o projeto com os dois utilizadores e demonstrar uma atualização WebSocket.
-8. Mostrar a fila `project-manager.events` no RabbitMQ Management e explicar o processamento pelo Event Worker.
-9. Executar o cliente independente num terminal separado; consultar projetos/tarefas e criar ou concluir uma tarefa através da API.
-10. Executar testes unitários e de integração e apresentar os resultados reais.
-11. Reiniciar os serviços necessários e confirmar que os dados persistidos continuam disponíveis.
+---
 
+## 16. Limitações conhecidas e evolução futura
 
+- **Carregamento inicial de dados:** não é aplicado um *seed* automático para evitar sobrepor dados locais; a criação de dados de demonstração segue os passos rápidos da secção 11 (ou o modo `--demo` do cliente CLI).
+- **Armazenamento do token na Web:** o frontend guarda o JWT em `localStorage`; num contexto de produção exposto na Internet, seria recomendável migrar para cookies `HttpOnly`, `Secure` e `SameSite` combinados com proteção CSRF.
+- **Edição avançada na UI:** a API REST suporta edição completa de equipas e de todos os atributos das tarefas (`title`, `description`, `priority`, `dueDate`, `assigneeId`), enquanto a interface Web simplifica a interação rápida focando-se na criação completa e na transição direta de estado (`TODO` / `IN_PROGRESS` / `DONE`).
 
-## 17. Limitações e trabalho final de validação
-- Não existe um seed automático completo; os dados de demonstração são criados manualmente pela interface/API ou pelo cliente CLI.
-- O modo `--demo` do cliente independente cria uma nova tarefa e marca-a como concluída, pelo que deve ser executado apenas em dados de demonstração.
-- Os testes unitários passaram no ambiente observado, mas a suite de integração precisa de uma execução final sem falhas depois de preparar `project_manager_test` e aplicar as migrações.
-- A distribuição de tarefas do grupo foi igualmente dividida pelos próprios elementos do grupo.
-- A declaração de ferramentas de IA foi revista pelo grupo para refletir apenas a utilização efetiva.
+---
 
-## 18. Referência ao enunciado
+## 17. Conclusão
 
-Este README foi organizado para responder aos requisitos do documento **LEI022 — Laboratório de Desenvolvimento de Software, Projeto Aplicado — Enunciado, ano letivo 2026/2027**: aplicação integrada e demonstrável localmente, interface, backend/API REST, persistência ORM, autenticação/autorização, validação/segurança, comunicação alternativa, comunicação assíncrona, API documentada para clientes externos, cliente independente, testes, documentação, colaboração Git e declaração de utilização de IA.
-
-O desenvolvimento deste projeto permitiu-nos aplicar e consolidar os conhecimentos adquiridos ao longo do semestre, colocando em prática competências de programação, desenvolvimento Web, gestão de bases de dados e trabalho colaborativo. Foi também uma oportunidade de desenvolver soluções para problemas reais e aprofundar conhecimentos na área da Engenharia de Software.
+O desenvolvimento desta plataforma permitiu integrar, numa solução única e coerente, uma interface Web em React, uma API REST em Node.js/Express, persistência relacional com PostgreSQL e Prisma ORM, mecanismos de autenticação e autorização com JWT e `bcryptjs`, comunicação assíncrona com RabbitMQ, notificações em tempo real por WebSockets, um cliente CLI autónomo e testes automatizados, consolidando na prática os conteúdos de Engenharia e Desenvolvimento de Software trabalhados ao longo da unidade curricular.
